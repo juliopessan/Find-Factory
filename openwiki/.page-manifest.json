@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "/openwiki/factory/evidence-and-trail.md": {
+      "pageVersion": "sha256:3ea5570affb30c43096ec82caa642e164e345b8c3aab274579050213df5e3633",
+      "completedBy": "claude-code",
+      "completedRunId": "1759046c-e6f6-43fb-b1cd-30a7acdab0b1",
+      "gitHead": "262a8d9f69a9e5691eee3bc57b2e66f163558c43",
+      "sourceFingerprint": "sha256:385403f97df5a1b630ed2d2cc1727a92ed8af855690f75779a7780b4c89af365"
+    },
+    "/openwiki/factory/gates-and-state.md": {
+      "pageVersion": "sha256:067071de8423e453448937ea9bfc38cac191fbe0372be6f07d3d1ce48cf693ff",
+      "completedBy": "claude-code",
+      "completedRunId": "1759046c-e6f6-43fb-b1cd-30a7acdab0b1",
+      "gitHead": "262a8d9f69a9e5691eee3bc57b2e66f163558c43",
+      "sourceFingerprint": "sha256:385403f97df5a1b630ed2d2cc1727a92ed8af855690f75779a7780b4c89af365"
+    },
+    "/openwiki/factory/hooks-and-guards.md": {
+      "pageVersion": "sha256:e4d2123300642cea9ece3c0a4d2f56172e20e8f6a4f175cd9d8dde2c5a664461",
+      "completedBy": "claude-code",
+      "completedRunId": "1759046c-e6f6-43fb-b1cd-30a7acdab0b1",
+      "gitHead": "262a8d9f69a9e5691eee3bc57b2e66f163558c43",
+      "sourceFingerprint": "sha256:385403f97df5a1b630ed2d2cc1727a92ed8af855690f75779a7780b4c89af365"
+    },
+    "/openwiki/product/orders-api.md": {
+      "pageVersion": "sha256:4520d519d13ef55293c05f68095f5067162694309b6fbfbece675004a7dff777",
+      "completedBy": "claude-code",
+      "completedRunId": "1759046c-e6f6-43fb-b1cd-30a7acdab0b1",
+      "gitHead": "262a8d9f69a9e5691eee3bc57b2e66f163558c43",
+      "sourceFingerprint": "sha256:385403f97df5a1b630ed2d2cc1727a92ed8af855690f75779a7780b4c89af365"
+    },
+    "/openwiki/quickstart.md": {
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf",
+      "pageVersion": "sha256:5d675e14630ce3b14faf3ec3645ef0177d874f5ef1799cb7635ed3c2a57efc67",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7"
+    }
+  }
+}

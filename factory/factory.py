@@ -4,16 +4,24 @@
 Os agentes decidem; este script GARANTE as regras. Ele nunca executa shell,
 build ou suite de testes do produto: so le e grava estado em factory/.
 Somente biblioteca padrao. Estado em $FACTORY_HOME (padrao: pasta deste arquivo).
+
+Limite estrutural (documentado em docs/specs/factory-spec.md): `--actor` e declarativo.
+A identidade real dos agentes vem das `tools` de cada agente e dos hooks do harness;
+o gate humano vem da regra `ask` do settings.json. Aqui ficam as regras que nao dependem disso.
 """
 import argparse
 import contextlib
 import hashlib
+import hmac
 import json
 import os
+import posixpath
 import re
 import sys
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 try:
     import fcntl
@@ -30,16 +38,20 @@ LOCK = ROOT / ".lock"
 
 COLUMNS = ["backlog", "ready", "build", "qa", "review", "blocked", "done"]
 GATES = ["implementation", "merge", "release"]
+# colunas em que cada gate pode ser suspenso/decidido
+GATE_COLUMNS = {"implementation": {"ready"}, "merge": {"qa", "review"}, "release": {"review"}}
 OWNERS = {"frontend", "backend", "integrations", "docs"}
 STATUSES = {"PASS", "FAIL", "NOT_RUN"}
 KINDS = {"read", "ci", "observed", "operator"}
 EXECUTED_KINDS = {"ci", "observed"}  # unicas que contam como execucao observada
+DELIVERY_KINDS = {"issue", "workitem", "draft-pr", "comment", "branch"}  # allowlist: nao existe 'merge'
 ROLES = {"chief-of-staff", "architect", "frontend", "backend", "integrations",
          "qa", "security", "docs", "builder", "pr-review"}
 # tipos de evidencia que cada papel pode declarar como PASS (FAIL e NOT_RUN sempre valem)
 ROLE_PASS_KINDS = {"qa": {"read", "ci"}, "security": {"read"}, "pr-review": {"read", "ci"},
-                   "integrations": {"observed"}, "chief-of-staff": {"read", "ci", "observed", "operator"}}
-FORBIDDEN_WRITE = (".git/", ".claude/", "factory/", ".mcp.json")
+                   "integrations": {"observed"}}
+# areas que builder nunca escreve (gate furado via workflow/hook/regras de agente)
+FORBIDDEN_WRITE = (".git", ".github", ".claude", "factory", ".mcp.json", "claude.md")
 MAX_WAVE = 5
 MAX_ATTEMPTS = 2
 
@@ -47,7 +59,12 @@ SECRET_RE = re.compile(
     r"(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|xox[bap]-[A-Za-z0-9-]{10,}"
     r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:password|senha|secret|token|api[_-]?key)\s*[:=]\s*\S+)"
 )
+STRONG_SECRET_RE = re.compile(
+    r"(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
+    r"|sk-[A-Za-z0-9]{20,}|xox[bap]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+)
 FORCE_PUSH_RE = re.compile(r"(force[- ]?push|push\s+(-f|--force)|--force-with-lease|reescrever hist)", re.I)
+CARD_ID_RE = re.compile(r"FF-\d{3,}")
 
 
 class FactoryError(Exception):
@@ -73,9 +90,76 @@ def locked():
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
+# -------------------------------------------------------------- normalizacao
+def slug(text):
+    """NFKC + casefold + tudo que nao e letra/numero vira '-': derruba variacoes de caixa/unicode/invisiveis."""
+    return re.sub(r"[\W_]+", "-", unicodedata.normalize("NFKC", str(text)).casefold()).strip("-")
+
+
+def is_human(by):
+    """Humano = nome nao vazio que nao se parece com nenhum papel de agente.
+    Se FACTORY_HUMANS (lista separada por virgula) estiver definida, vira allowlist."""
+    n = slug(by)
+    if not n:
+        return False
+    if any(n == r or n.startswith(r + "-") or n.endswith("-" + r) for r in map(slug, ROLES)):
+        return False
+    allow = [slug(h) for h in os.environ.get("FACTORY_HUMANS", "").split(",") if slug(h)]
+    return n in allow if allow else True
+
+
+def is_url(ref):
+    """URL http(s) com host de verdade (sem espacos, sem 'https://' vazio)."""
+    if not isinstance(ref, str) or re.search(r"\s", ref):
+        return False
+    u = urlparse(ref)
+    return u.scheme in ("http", "https") and bool(u.hostname)
+
+
+def canon(path):
+    """Caminho canonico (posix, casefold, sem '..'/absoluto/glob). None = invalido."""
+    if not isinstance(path, str):
+        return None
+    p = unicodedata.normalize("NFKC", path).strip().replace("\\", "/").casefold()
+    if not p or p.startswith(("/", "~")) or re.search(r"[*?\[\]{}\x00-\x1f:]", p):
+        return None
+    n = posixpath.normpath(p)
+    if n in (".", "") or n == ".." or n.startswith("../") or ".." in n.split("/"):
+        return None
+    return n
+
+
+def within(child, parent):
+    return child == parent or child.startswith(parent + "/")
+
+
+def overlaps(a, b):
+    ca, cb = canon(a), canon(b)
+    if ca is None or cb is None:
+        return True  # conservador: caminho invalido nunca e "disjunto"
+    return within(ca, cb) or within(cb, ca)
+
+
+def scope_violations(card, paths):
+    """Caminhos fora das fatias do card, ou em areas sempre proibidas."""
+    allowed = [c for c in (canon(p) for s in card["slices"] for p in s["paths"]) if c]
+    bad = []
+    for p in paths:
+        c = canon(p)
+        if c is None:
+            bad.append(f"{p} (caminho invalido)")
+        elif any(within(c, f) for f in FORBIDDEN_WRITE):
+            bad.append(f"{p} (area proibida)")
+        elif not any(within(c, a) for a in allowed):
+            bad.append(f"{p} (fora das fatias)")
+    return bad
+
+
 # ------------------------------------------------------------------ trilha
 def _digest(prev, core):
-    return hashlib.sha256((prev + json.dumps(core, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
+    msg = (prev + json.dumps(core, sort_keys=True, ensure_ascii=False)).encode()
+    key = os.environ.get("FACTORY_TRAIL_KEY")
+    return hmac.new(key.encode(), msg, hashlib.sha256).hexdigest() if key else hashlib.sha256(msg).hexdigest()
 
 
 def _trail_lines():
@@ -85,30 +169,50 @@ def _trail_lines():
 
 
 def trail(card_id, actor, event, detail=""):
-    """Append-only e encadeada por hash: alterar uma linha antiga quebra verify_trail."""
+    """Append-only e encadeada por hash (HMAC se FACTORY_TRAIL_KEY): alterar o passado quebra verify_trail."""
     TRAIL.parent.mkdir(parents=True, exist_ok=True)
     lines = _trail_lines()
-    prev = json.loads(lines[-1]).get("hash", "") if lines else ""
+    try:
+        prev = json.loads(lines[-1]).get("hash", "") if lines else ""
+    except json.JSONDecodeError:
+        raise FactoryError("trilha corrompida: recuse novas escrituras e investigue (verify-trail)")
     core = {"ts": now(), "card": card_id, "actor": actor, "event": event, "detail": detail}
     entry = dict(core, prev=prev, hash=_digest(prev, core))
     with TRAIL.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def verify_trail():
-    prev, chained, legacy = "", 0, 0
-    for i, line in enumerate(_trail_lines(), 1):
-        e = json.loads(line)
+def verify_trail(anchor=None, strict=False):
+    """Integridade da cadeia. `anchor` = hash conhecido (guardado fora do alcance dos agentes):
+    se sumiu, o historico foi truncado ou reescrito. `strict` proibe linhas sem hash."""
+    lines = _trail_lines()
+    if not lines:
+        if all_cards():
+            return {"ok": False, "broken_at": 0, "reason": "trilha ausente/vazia com cards existentes"}
+        return {"ok": True, "chained": 0, "legacy_unchained": 0, "head": ""}
+    prev, chained, legacy, seen = "", 0, 0, set()
+    for i, line in enumerate(lines, 1):
+        try:
+            e = json.loads(line)
+            if not isinstance(e, dict):
+                raise ValueError
+        except (json.JSONDecodeError, ValueError):
+            return {"ok": False, "broken_at": i, "reason": "linha ilegivel (truncada ou com lixo)"}
         if "hash" not in e:
             if chained:
                 return {"ok": False, "broken_at": i, "reason": "linha sem hash apos trecho encadeado"}
             legacy += 1
             continue
         core = {k: v for k, v in e.items() if k not in ("prev", "hash")}
-        if e.get("prev") != prev or e["hash"] != _digest(prev, core):
+        if e.get("prev") != prev or not hmac.compare_digest(str(e["hash"]), _digest(prev, core)):
             return {"ok": False, "broken_at": i, "reason": "hash nao confere (linha alterada, removida ou reordenada)"}
         prev, chained = e["hash"], chained + 1
-    return {"ok": True, "chained": chained, "legacy_unchained": legacy}
+        seen.add(prev)
+    if strict and legacy:
+        return {"ok": False, "broken_at": 0, "reason": f"{legacy} linha(s) sem hash (modo strict)"}
+    if anchor and anchor not in seen:
+        return {"ok": False, "broken_at": 0, "reason": "ancora nao encontrada: historico truncado ou reescrito"}
+    return {"ok": True, "chained": chained, "legacy_unchained": legacy, "head": prev}
 
 
 # ------------------------------------------------------------------- cards
@@ -117,10 +221,15 @@ def card_path(card_id):
 
 
 def load(card_id):
+    if not isinstance(card_id, str) or not CARD_ID_RE.fullmatch(card_id):
+        raise FactoryError(f"id de card invalido: {card_id!r}")
     p = card_path(card_id)
     if not p.exists():
         raise FactoryError(f"card {card_id} nao existe")
-    return json.loads(p.read_text(encoding="utf-8"))
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        raise FactoryError(f"card {card_id} corrompido")
 
 
 def save(card):
@@ -131,15 +240,38 @@ def save(card):
 
 
 def all_cards():
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(CARDS.glob("*.json"))]
+    out = []
+    for p in sorted(CARDS.glob("*.json")):
+        try:
+            out.append(json.loads(p.read_text(encoding="utf-8")))
+        except json.JSONDecodeError:
+            continue  # um card corrompido nao paralisa a Factory (ver corrupt_cards)
+    return out
+
+
+def corrupt_cards():
+    bad = []
+    for p in sorted(CARDS.glob("*.json")):
+        try:
+            json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            bad.append(p.stem)
+    return bad
 
 
 def next_id():
     nums = [int(c["id"].split("-")[1]) for c in all_cards()]
+    nums += [int(m.group(1)) for l in _trail_lines() for m in [re.search(r'"card": "FF-(\d+)"', l)] if m]
     return f"FF-{(max(nums) + 1) if nums else 1:03d}"
 
 
+def require_mutable(card):
+    if card["column"] == "done":
+        raise FactoryError(f"{card['id']} esta em 'done' e e imutavel")
+
+
 def block(card, actor, reason):
+    require_mutable(card)
     card["column"] = "blocked"
     card["blocked_reason"] = reason
     save(card)
@@ -147,33 +279,27 @@ def block(card, actor, reason):
     return reason
 
 
-def norm(path):
-    return re.sub(r"^(\./)+", "", path.strip()).rstrip("/") + "/"
+# --------------------------------------------------------------- evidencia
+def check_key(check):
+    return slug(check)
 
 
-def overlaps(a, b):
-    a, b = norm(a), norm(b)
-    return a.startswith(b) or b.startswith(a)
-
-
-def scope_violations(card, paths):
-    """Caminhos fora das fatias do card, ou em areas sempre proibidas (factory/, .claude/, .git/)."""
-    allowed = [norm(p) for s in card["slices"] for p in s["paths"]]
-    bad = []
-    for p in paths:
-        n = norm(p)
-        if n.startswith(("/", "../")) or ".." in n.split("/"):
-            bad.append(f"{p} (caminho absoluto ou com ..)")
-        elif any(n.startswith(f) for f in FORBIDDEN_WRITE):
-            bad.append(f"{p} (area proibida)")
-        elif not any(n.startswith(a) for a in allowed):
-            bad.append(f"{p} (fora das fatias)")
-    return bad
+def is_product_tests(check):
+    k = check_key(check)
+    return "product" in k and "test" in k
 
 
 def effective(card):
-    """Ultima evidencia de cada checagem (uma nova substitui a antiga: FAIL corrigido deixa de pesar)."""
-    return {e["check"]: e for e in card["evidence"]}.values()
+    """Ultima evidencia de cada checagem. Um FAIL so e substituido por quem o registrou
+    (ou pelo chief-of-staff): outro papel nao apaga a falha de um colega."""
+    d = {}
+    for e in card["evidence"]:
+        k = check_key(e["check"])
+        prev = d.get(k)
+        if prev and prev["status"] == "FAIL" and e["by"] != prev["by"] and e["by"] != "chief-of-staff":
+            continue
+        d[k] = e
+    return d.values()
 
 
 def outcome(c):
@@ -185,54 +311,90 @@ def outcome(c):
     return "aceito" if executed and not pending else "aceito-com-ressalvas"
 
 
-def add_evidence(c, check, status, note="", ref="", kind="read", actor="chief-of-staff"):
+def make_evidence(check, status, note="", ref="", kind="read", actor="chief-of-staff"):
+    """Valida e monta UMA evidencia (sem efeitos colaterais)."""
+    for name, v in (("check", check), ("note", note), ("ref", ref), ("kind", kind), ("status", status)):
+        if not isinstance(v, str):
+            raise FactoryError(f"{name} deve ser texto")
+    check, note, ref = check.strip(), note.strip(), ref.strip()
+    if not check:
+        raise FactoryError("check vazio")
     if status not in STATUSES:
         raise FactoryError("status deve ser PASS, FAIL ou NOT_RUN")
     if kind not in KINDS:
         raise FactoryError(f"kind invalido: {kind} (use {sorted(KINDS)})")
+    if STRONG_SECRET_RE.search(f"{check} {note} {ref}"):
+        raise FactoryError("segredo detectado na evidencia")
     if status == "PASS" and not ref:
         raise FactoryError("PASS exige --ref (evidencia observada, ex.: URL do CI ou commit)")
-    if kind in EXECUTED_KINDS and status == "PASS" and not re.match(r"https?://", ref):
-        raise FactoryError(f"kind={kind} exige ref em URL (CI/execucao observavel)")
-    if check == "product-tests" and status == "PASS" and kind not in EXECUTED_KINDS:
+    if kind in EXECUTED_KINDS and status == "PASS" and not is_url(ref):
+        raise FactoryError(f"kind={kind} exige ref em URL valida (CI/execucao observavel)")
+    if actor != "chief-of-staff" and status == "PASS" and kind not in ROLE_PASS_KINDS.get(actor, set()):
+        raise FactoryError(f"{actor} nao pode declarar PASS com kind={kind}")
+    if is_product_tests(check) and status == "PASS" and kind not in EXECUTED_KINDS:
         status = "NOT_RUN"  # leitura ou operador nao transformam NOT_RUN em PASS
         note = (note + " [rebaixado: so ci/observed provam execucao]").strip()
-    c["evidence"].append({"check": check, "status": status, "kind": kind, "note": note,
-                          "ref": ref, "by": actor, "ts": now()})
-    trail(c["id"], actor, "evidence", f"{check}={status}/{kind}")
-    return status
+    return {"check": check, "status": status, "kind": kind, "note": note, "ref": ref, "by": actor, "ts": now()}
+
+
+def add_evidence(c, check, status, note="", ref="", kind="read", actor="chief-of-staff"):
+    require_mutable(c)
+    row = make_evidence(check, status, note, ref, kind, actor)
+    c["evidence"].append(row)
+    trail(c["id"], actor, "evidence", f"{row['check']}={row['status']}/{kind}")
+    return row["status"]
 
 
 # --------------------------------------------------------- relatorio de agente
-def ingest(card_id, report, actor=None):
-    """Registra um relatorio estruturado (docs/specs/agent-report.schema.json)."""
-    c = load(card_id)
+def validate_report(card_id, report):
+    def need(cond, msg):
+        if not cond:
+            raise FactoryError(f"relatorio invalido: {msg}")
+    need(isinstance(report, dict), "deve ser um objeto JSON")
     role = report.get("role")
-    if role not in ROLES:
-        raise FactoryError(f"role invalido: {role}")
-    if report.get("card") not in (None, card_id):
-        raise FactoryError("relatorio de outro card")
+    need(isinstance(role, str) and role in ROLES, f"role invalido: {role!r}")
+    need(role != "chief-of-staff", "o chief-of-staff nao e fonte de relatorio (ele e o redutor)")
+    need(report.get("card") == card_id, f"campo 'card' deve ser {card_id!r}")
+    checks = report.get("checks", [])
+    need(isinstance(checks, list) and all(isinstance(c, dict) for c in checks), "checks deve ser lista de objetos")
+    for c in checks:
+        need(isinstance(c.get("check"), str) and isinstance(c.get("status"), str), "check/status devem ser texto")
+        need(all(isinstance(c.get(k, ""), str) for k in ("kind", "ref", "note")), "kind/ref/note devem ser texto")
+    findings = report.get("findings", [])
+    need(isinstance(findings, list) and all(isinstance(f, dict) for f in findings), "findings deve ser lista de objetos")
+    need(all(isinstance(f.get(k, ""), str) for f in findings for k in ("severity", "where", "text")),
+         "campos de findings devem ser texto")
+    files = report.get("files_changed")
+    if role == "builder":
+        need(isinstance(files, list) and files and all(isinstance(x, str) for x in files),
+             "builder deve declarar files_changed (lista nao vazia de texto)")
+    else:
+        need(files is None, "files_changed so vale para o builder")
+
+
+def ingest(card_id, report, actor=None):
+    """Registra um relatorio estruturado (docs/specs/agent-report.schema.json). ATOMICO:
+    valida tudo antes de gravar qualquer coisa."""
+    validate_report(card_id, report)
+    c = load(card_id)
+    require_mutable(c)
+    role = report["role"]
     actor = actor or role
-    recorded, violations = [], []
-    for ch in report.get("checks", []):
-        status, kind = ch.get("status"), ch.get("kind", "read")
-        if status == "PASS" and kind not in ROLE_PASS_KINDS.get(role, set()):
-            raise FactoryError(f"{role} nao pode declarar PASS com kind={kind}")
-        recorded.append({"check": ch["check"], "status": add_evidence(
-            c, ch["check"], status, ch.get("note", ""), ch.get("ref", ""), kind, actor)})
+    rows = [make_evidence(ch["check"], ch["status"], ch.get("note", ""), ch.get("ref", ""),
+                          ch.get("kind", "read"), role) for ch in report.get("checks", [])]
+    violations = scope_violations(c, report["files_changed"]) if role == "builder" else []
+    if violations:
+        rows.append(make_evidence("escopo-do-builder", "FAIL", "; ".join(violations), "", "read", role))
+    # fase 2: tudo valido -> grava
+    c["evidence"].extend(rows)
+    save(c)
+    for r in rows:
+        trail(card_id, actor, "evidence", f"{r['check']}={r['status']}/{r['kind']}")
     for f in report.get("findings", []):
         trail(card_id, actor, "finding", f'[{f.get("severity", "info")}] {f.get("where", "")} {f.get("text", "")}'.strip())
-    files = report.get("files_changed")
-    if files is not None:
-        if role != "builder":
-            raise FactoryError("files_changed so vale para o builder")
-        violations = scope_violations(c, files)
-        if violations:
-            add_evidence(c, "escopo-do-builder", "FAIL", "; ".join(violations), "", "read", actor)
-        else:
-            trail(card_id, actor, "scope_ok", f"{len(files)} arquivo(s) dentro das fatias")
-    save(c)
-    return {"recorded": recorded, "scope_violations": violations}
+    if role == "builder" and not violations:
+        trail(card_id, actor, "scope_ok", f"{len(report['files_changed'])} arquivo(s) dentro das fatias")
+    return {"recorded": [{"check": r["check"], "status": r["status"]} for r in rows], "scope_violations": violations}
 
 
 # ---------------------------------------------------------------- comandos
@@ -280,15 +442,18 @@ def cmd_gate(a):
     c = load(a.id)
     if a.name not in GATES:
         raise FactoryError(f"gate invalido: {a.name}")
+    if c["column"] not in GATE_COLUMNS[a.name]:
+        raise FactoryError(f"gate {a.name} so se aplica a card em {sorted(GATE_COLUMNS[a.name])}, nao '{c['column']}'")
+    state = c["gates"][a.name]
     if a.action == "suspend":
+        if state != "pending":
+            raise FactoryError(f"gate {a.name} ja esta '{state}': so se suspende gate pendente")
         c["gates"][a.name] = "suspended"
-    elif a.action in ("approve", "refuse"):
-        if c["gates"][a.name] != "suspended":
+    else:
+        if state != "suspended":
             raise FactoryError(f"gate {a.name} nao esta suspenso")
-        if not a.by:
-            raise FactoryError("approve/refuse exige --by (humano)")
-        if a.by.strip().lower() in ROLES:
-            raise FactoryError("gate so e decidido por humano; agente nao pode aprovar nem recusar")
+        if not a.by or not is_human(a.by):
+            raise FactoryError("gate so e decidido por humano identificado (--by); agente nao pode aprovar nem recusar")
         c["gates"][a.name] = "approved" if a.action == "approve" else "refused"
     save(c)
     trail(a.id, a.by or a.actor, f"gate_{a.name}_{a.action}")
@@ -300,18 +465,23 @@ def cmd_gate(a):
 
 def cmd_plan(a):
     c = load(a.id)
+    if c["column"] != "ready":
+        raise FactoryError("plano so se define com o card em 'ready' (replanejar exige novo card/gate)")
     if c["gates"]["implementation"] != "approved":
         raise FactoryError("plano exige gate implementation aprovado")
     slices = []
     for s in a.slice:
         owner, _, paths = s.partition(":")
-        if owner not in OWNERS or not paths:
-            raise FactoryError(f"fatia invalida '{s}' (use dono:caminho[,caminho])")
-        slices.append({"owner": owner, "paths": [p for p in paths.split(",") if p]})
-    for sl in slices:
-        for p in sl["paths"]:
-            if norm(p).startswith(FORBIDDEN_WRITE):
+        plist = [p.strip() for p in paths.split(",") if p.strip()]
+        if owner not in OWNERS or not plist:
+            raise FactoryError(f"fatia invalida '{s}' (use dono:caminho[,caminho], ao menos um caminho)")
+        for p in plist:
+            cp = canon(p)
+            if cp is None:
+                raise FactoryError(f"caminho invalido na fatia: {p!r} (sem '..', absoluto, glob ou vazio)")
+            if any(within(cp, f) for f in FORBIDDEN_WRITE):
                 raise FactoryError(f"fatia aponta para area proibida: {p}")
+        slices.append({"owner": owner, "paths": plist})
     for i, x in enumerate(slices):
         for y in slices[i + 1:]:
             for p in x["paths"]:
@@ -333,16 +503,11 @@ def cmd_evidence(a):
 
 
 def cmd_ingest(a):
-    if a.json:
-        raw = a.json
-    elif a.file == "-":
-        raw = sys.stdin.read()
-    else:
-        raw = Path(a.file).read_text(encoding="utf-8")
     try:
+        raw = a.json or (sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8"))
         report = json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise FactoryError(f"relatorio nao e JSON valido: {e}")
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise FactoryError(f"relatorio ilegivel: {e}")
     print(json.dumps(ingest(a.id, report, a.actor if a.actor != "chief-of-staff" else None), ensure_ascii=False))
 
 
@@ -373,14 +538,19 @@ def cmd_rework(a):
 
 def cmd_delivery(a):
     c = load(a.id)
+    if c["column"] != "review":
+        raise FactoryError("entrega so com o card em 'review'")
     if c["gates"]["merge"] != "approved":
         raise FactoryError("entrega exige gate merge (acompanhamento) aprovado")
-    if a.kind == "merge":
-        raise FactoryError("a Factory nao tem endpoint de merge")
-    c["delivery"].append({"kind": a.kind, "url": a.url, "ts": now()})
+    kind = slug(a.kind)
+    if "merge" in kind or kind not in DELIVERY_KINDS:
+        raise FactoryError(f"kind de entrega invalido: {a.kind!r} (permitidos: {sorted(DELIVERY_KINDS)}; a Factory nao tem merge)")
+    if not is_url(a.url):
+        raise FactoryError("entrega exige URL valida (devolvida pela ferramenta, nunca inventada)")
+    c["delivery"].append({"kind": kind, "url": a.url, "ts": now()})
     save(c)
-    trail(a.id, a.actor, "delivery", f"{a.kind} {a.url}")
-    print(a.kind)
+    trail(a.id, a.actor, "delivery", f"{kind} {a.url}")
+    print(kind)
 
 
 def cmd_move(a):
@@ -455,22 +625,28 @@ def cmd_show(a):
 
 
 def cmd_verify_trail(a):
-    r = verify_trail()
+    r = verify_trail(a.anchor, a.strict)
     print(json.dumps(r, ensure_ascii=False))
     if not r["ok"]:
         raise FactoryError("trilha adulterada")
 
 
 def dispatch_stats():
-    ev = [json.loads(l) for l in DISPATCH.read_text(encoding="utf-8").splitlines() if l.strip()] if DISPATCH.exists() else []
+    ev = []
+    if DISPATCH.exists():
+        for l in DISPATCH.read_text(encoding="utf-8").splitlines():
+            try:
+                ev.append(json.loads(l))
+            except json.JSONDecodeError:
+                continue
     live, peak, starts, durs, by = 0, 0, {}, [], {}
-    for e in sorted(ev, key=lambda x: x["ts"]):
-        if e["event"] == "start":
+    for e in sorted(ev, key=lambda x: x.get("ts", "")):
+        if e.get("event") == "start":
             live += 1
             peak = max(peak, live)
             starts[e.get("agent_id")] = e["ts"]
             by[e.get("agent_type", "?")] = by.get(e.get("agent_type", "?"), 0) + 1
-        elif e["event"] == "stop":
+        elif e.get("event") == "stop":
             live = max(0, live - 1)
             s = starts.pop(e.get("agent_id"), None)
             if s:
@@ -482,12 +658,20 @@ def dispatch_stats():
 def cmd_stats(a):
     cards = all_cards()
     print(json.dumps({"cards": {col: sum(c["column"] == col for c in cards) for col in COLUMNS},
-                      "dispatch": dispatch_stats(), "trail": verify_trail()}, ensure_ascii=False, indent=2))
+                      "corrupt_cards": corrupt_cards(), "dispatch": dispatch_stats(),
+                      "trail": verify_trail()}, ensure_ascii=False, indent=2))
 
 
 def cmd_report(a):
     c = load(a.id)
-    log = [e for e in map(json.loads, _trail_lines()) if e["card"] == a.id]
+    log = []
+    for l in _trail_lines():
+        try:
+            e = json.loads(l)
+        except json.JSONDecodeError:
+            continue
+        if e.get("card") == a.id:
+            log.append(e)
     L = [f'# Relatorio {c["id"]} - {c["title"]}', "", "## Contexto", c["request"], "",
          "## Criterios", *[f"- {x}" for x in c["criteria"]], "", "## Donos",
          *[f'- {s["owner"]}: {", ".join(s["paths"])}' for s in c["slices"]], "", "## Evidencia"]
@@ -515,9 +699,6 @@ def next_step(c):
     if c["column"] == "done":
         return "Operador do repositorio roda build e suite do produto (NOT_RUN) e faz o merge manual."
     return "Avancar o ciclo ate o proximo gate."
-
-
-READ_ONLY = {"board", "show", "scope-check", "verify-trail", "stats"}
 
 
 def build_parser():
@@ -549,7 +730,7 @@ def build_parser():
     add("wave", cmd_wave, (("--json",), {"action": "store_true"}))
     add("board", cmd_board, (("--json",), {"action": "store_true"}))
     add("show", cmd_show, idarg)
-    add("verify-trail", cmd_verify_trail)
+    add("verify-trail", cmd_verify_trail, (("--anchor",), {}), (("--strict",), {"action": "store_true"}))
     add("stats", cmd_stats)
     add("report", cmd_report, idarg)
     return p

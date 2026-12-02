@@ -125,24 +125,24 @@ class Core(unittest.TestCase):
     def test_ingest_rules(self):
         cid = self.card()
         with self.assertRaises(F.FactoryError):  # builder nao declara PASS
-            F.ingest(cid, {"role": "builder", "checks": [{"check": "t", "status": "PASS", "ref": "x"}]})
+            F.ingest(cid, {"card": cid, "role": "builder", "checks": [{"check": "t", "status": "PASS", "ref": "x"}]})
         with self.assertRaises(F.FactoryError):  # security nao declara execucao (ci)
-            F.ingest(cid, {"role": "security", "checks": [{"check": "s", "status": "PASS", "kind": "ci", "ref": "https://x"}]})
+            F.ingest(cid, {"card": cid, "role": "security", "checks": [{"check": "s", "status": "PASS", "kind": "ci", "ref": "https://x"}]})
         with self.assertRaises(F.FactoryError):  # papel invalido
-            F.ingest(cid, {"role": "hacker", "checks": []})
+            F.ingest(cid, {"card": cid, "role": "hacker", "checks": []})
         with self.assertRaises(F.FactoryError):  # files_changed so builder
-            F.ingest(cid, {"role": "qa", "files_changed": ["src/api/a.py"]})
-        r = F.ingest(cid, {"role": "qa", "checks": [{"check": "lido", "status": "PASS", "kind": "read", "ref": "commit abc"},
+            F.ingest(cid, {"card": cid, "role": "qa", "files_changed": ["src/api/a.py"]})
+        r = F.ingest(cid, {"card": cid, "role": "qa", "checks": [{"check": "lido", "status": "PASS", "kind": "read", "ref": "commit abc"},
                                                      {"check": "product-tests", "status": "NOT_RUN"}],
                            "findings": [{"severity": "low", "where": "a.py:1", "text": "nit"}]})
         self.assertEqual([x["status"] for x in r["recorded"]], ["PASS", "NOT_RUN"])
 
     def test_ingest_builder_scope_violation_becomes_fail(self):
         cid = self.card()
-        r = F.ingest(cid, {"role": "builder", "files_changed": ["src/api/a.py", "src/ui/b.js", ".claude/settings.json"]})
+        r = F.ingest(cid, {"card": cid, "role": "builder", "files_changed": ["src/api/a.py", "src/ui/b.js", ".claude/settings.json"]})
         self.assertEqual(len(r["scope_violations"]), 2)
         self.assertEqual(F.outcome(F.load(cid)), "reprovado")
-        ok = F.ingest(cid, {"role": "builder", "files_changed": ["src/api/a.py"]})
+        ok = F.ingest(cid, {"card": cid, "role": "builder", "files_changed": ["src/api/a.py"]})
         self.assertEqual(ok["scope_violations"], [])
 
     # retentativas
@@ -344,9 +344,9 @@ class TestMcp(Proc):
             self.call(3, "factory_board"),
             self.call(4, "factory_card", {"id": "FF-001"}),
             self.call(5, "factory_scope_check", {"id": "FF-001", "paths": ["src/api/a.py", "src/ui/b.js"]}),
-            self.call(6, "factory_ingest_report", {"id": "FF-001", "report": {"role": "qa", "checks": [
+            self.call(6, "factory_ingest_report", {"id": "FF-001", "report": {"card": "FF-001", "role": "qa", "checks": [
                 {"check": "lido", "status": "PASS", "kind": "read", "ref": "commit abc"}]}}),
-            self.call(7, "factory_ingest_report", {"id": "FF-001", "report": {"role": "builder", "checks": [
+            self.call(7, "factory_ingest_report", {"id": "FF-001", "report": {"card": "FF-001", "role": "builder", "checks": [
                 {"check": "x", "status": "PASS", "ref": "r"}]}}),
             self.call(8, "factory_card", {"id": "FF-404"}),
             self.call(9, "factory_verify_trail"),

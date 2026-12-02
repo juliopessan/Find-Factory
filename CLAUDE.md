@@ -24,4 +24,6 @@ Invariantes (aplicadas por CLI, hooks, permissoes e MCP, nao so por prompt):
 7. Fatias disjuntas; onda <= 5; falha -> `rework` (max 2) -> `blocked`.
 8. Subagentes rodam em modo estrito (lista de permissao no `bash_guard`); a protecao de branch do GitHub e a parede final.
 
+CI/CD em `.github/workflows/` (`ci`, `post-merge`, `openwiki-update`; ver `docs/specs/ci-cd.md`); driver headless do OpenWiki em `factory/openwiki_driver.py`.
+
 Hooks em `.claude/hooks/` (`bash_guard`, `scope_guard`, `prompt_guard`, `session_start`, `dispatch_log`); MCP `factory` em `factory/mcp_server.py` (leitura + `ingest`; sem gate, sem open, sem merge); MCP `openwiki` (docs). Testes: `python3 -m unittest discover -s tests`.

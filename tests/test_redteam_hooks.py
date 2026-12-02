@@ -304,7 +304,8 @@ class TestScopeGuardHardened(HookCase):
 
     def test_s6_self_protection_asks_outside_card_branch(self):
         other = git_repo("factory/hardening")
-        for rel in (".claude/hooks/bash_guard.py", ".claude/settings.json", ".mcp.json", "factory/factory.py", ".claude/agents/qa.md"):
+        for rel in (".claude/hooks/bash_guard.py", ".claude/settings.json", ".mcp.json", "factory/factory.py", ".claude/agents/qa.md",
+                    ".github/workflows/ci.yml", ".github/workflows/openwiki-update.yml", "factory/ci_identify.py", "factory/openwiki_driver.py"):
             rc, out, _ = self.run_hook("scope_guard.py", {"tool_name": "Write", "tool_input": {"file_path": str(other / rel)}, "cwd": str(other)})
             self.assertEqual(rc, 0, rel)
             self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask", rel)

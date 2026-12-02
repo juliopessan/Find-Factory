@@ -60,7 +60,7 @@ Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, s
 
 | | |
 |---|---|
-| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência) | **103**, todos passando |
+| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência, driver do OpenWiki, CI) | **148** (1 só roda com o OpenWiki real, e passou), todos passando |
 | Revisões adversariais independentes (núcleo e hooks) | 2; todo achado confirmado virou teste de regressão |
 | Ciclo real no produto de exemplo | 3 cards fechados → issues e **3 PRs em rascunho** ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
 
@@ -92,7 +92,7 @@ git checkout factory/hardening   # só enquanto o PR do hardening não for mescl
 ```bash
 python3 -m unittest discover -s tests
 ```
-Esperado: `OK` ao final (103 testes na branch `factory/hardening`). Se algo falhar, **pare aqui**: as travas de segurança dependem desses testes.
+Esperado: `OK` ao final (148 testes; 1 é pulado se o OpenWiki não estiver instalado). Se algo falhar, **pare aqui**: as travas de segurança dependem desses testes.
 
 ### 3. Entre no GitHub com o `gh`
 
@@ -108,7 +108,7 @@ npm install -g openwiki
 openwiki integrations install claude --project
 openwiki integrations list
 ```
-O segundo comando **mescla** o servidor `openwiki` no `.mcp.json` (o servidor `factory` permanece) e instala o skill em `.claude/skills/openwiki`. Detalhes e o que fazer sem ele: [`docs/specs/openwiki-integration.md`](docs/specs/openwiki-integration.md).
+Confira com `python3 factory/openwiki_driver.py doctor` (binário, handshake e as 10 ferramentas). O segundo comando **mescla** o servidor `openwiki` no `.mcp.json` (o servidor `factory` permanece) e instala o skill em `.claude/skills/openwiki`. Detalhes e o que fazer sem ele: [`docs/specs/openwiki-integration.md`](docs/specs/openwiki-integration.md).
 
 > `openwiki --help` e o chat do OpenWiki exigem um terminal interativo. Não use em scripts; para CI veja o doc acima.
 
@@ -117,6 +117,7 @@ O segundo comando **mescla** o servidor `openwiki` no `.mcp.json` (o servidor `f
 A fábrica não consegue consultar nem alterar a proteção de branch — e nem deve. No GitHub: **Settings → Branches → Add branch ruleset** (ou *branch protection rule*) para `main`:
 
 - exigir **pull request** antes de mesclar e **pelo menos 1 aprovação**;
+- exigir os **checks de status** do CI: `factory-tests`, `product-tests`, `workflow-lint` e `wiki-check` ([o que cada um faz](docs/specs/ci-cd.md));
 - **bloquear force-push** e **bloquear a exclusão** da branch;
 - não permitir *bypass* para quem roda a fábrica.
 
@@ -180,14 +181,30 @@ Copie para a raiz do seu repositório: `.claude/`, `.mcp.json`, `factory/`, `doc
 | `ERRO: trilha adulterada` | alguém alterou `factory/trail.jsonl` | investigue; a fábrica se recusa a escrever sobre trilha corrompida |
 | Erro de `fcntl` | Windows nativo | use WSL, Linux ou macOS |
 
+## CI/CD: o que roda depois da aprovação e do merge
+
+Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira PR do rascunho.
+
+| Momento | O que acontece |
+|---|---|
+| PR aberto ou atualizado | `ci`: identifica o que mudou e roda `factory-tests`, `product-tests` (pulado se só docs/wiki mudou), `workflow-lint` e `wiki-check` |
+| **PR aprovado** | `ci` roda de novo **no commit aprovado** e resume o estado: aprovado + CI verde → *o merge continua sendo seu* |
+| **PR mesclado (por você)** | `post-merge`: identifica o card e o tipo de mudança, reexecuta as verificações no commit de merge e **comenta no PR com a URL da execução** e o comando pronto para registrar a evidência `ci` no card |
+| Merge em `main` que mudou código | `openwiki-update`: se a wiki ficou desatualizada **e** há chave de provedor, abre um PR **em rascunho** só com `openwiki/` |
+
+**Configurar uma vez** (só para o `openwiki-update`; o resto roda sem segredos): variável `OPENWIKI_PROVIDER` (padrão `anthropic`) e o segredo do provedor escolhido (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` ou `GEMINI_API_KEY`). Sem chave, o job só avisa e termina verde. Detalhes, segurança e limites: [`docs/specs/ci-cd.md`](docs/specs/ci-cd.md).
+
+**Do CI para a fábrica:** o QA lê os check-runs (só leitura) e registra `product-tests` como evidência `ci` **com a URL da execução**; é isso que, finalmente, permite um card terminar como `aceito` em vez de `aceito-com-ressalvas`.
+
 ## Mapa do repositório
 
 ```
 .claude/agents/      10 papéis (chief-of-staff, architect, frontend, backend, builder, qa, security, pr-review, integrations, docs)
 .claude/hooks/       bash_guard · scope_guard · prompt_guard · session_start · dispatch_log
 .claude/commands/    /factory · /factory-wave · /factory-status
-factory/             factory.py (CLI), mcp_server.py (MCP), config.json, wt.sh (worktree por card)
-docs/specs/          factory-spec · harness-playbook · openwiki-integration · agent-report.schema.json
+.github/workflows/   ci · post-merge · openwiki-update
+factory/             factory.py (CLI), mcp_server.py (MCP), openwiki_driver.py (OpenWiki headless), ci_identify.py e ci_lint_workflows.py (CI), config.json, wt.sh
+docs/specs/          factory-spec · harness-playbook · openwiki-integration · ci-cd · agent-report.schema.json
 src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 ```
 

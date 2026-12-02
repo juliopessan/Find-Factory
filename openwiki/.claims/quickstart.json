@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5d675e14630ce3b14faf3ec3645ef0177d874f5ef1799cb7635ed3c2a57efc67",
+  "claims": [
+    {
+      "id": "claim_ddbfd25d30d64f04910ca0915f3135bb",
+      "statement": "O repositório é o produto de exemplo pedidos-demo operado pela Find Factory.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L1-L3",
+          "version": "repo-lines-v1:sha256:bff7ac17c2b60fe6cfe5798504f738bec470039860aaf976aa3110d673584386:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWY4NDM4ZTVjN2ZiYmMwMjQ5NTQyODZhMjI2NTQwNWI2OWQwNjVmZDZhOTA3OWJiNTU4ZjBiOWYxNmQ3M2I4MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5ZDcxZDAwZGMyZWFlMjI0YzAzNmRiYzc2YjY3OGNjYTBiNDY3NWYxMDE5NmI1NThhNzU3YzhiMDQ2MWIxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDUxODE5MWJlMWJiNThlNWM4ZjQ3MmQ0YmUyZWEyZDBiYzdhMDQwNTI2Y2U4N2FiYzMzMmZkODllNDI3NGVjYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d81449324954eb6a62b1c29efecb7c9",
+      "statement": "Os testes do produto rodam com python3 -m unittest tests.test_orders e a Factory não os executa.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L6-L6",
+          "version": "repo-lines-v1:sha256:97896189b12e55330b5c8e84a50fdf2f5ad4be8ff9b78cf673bd3deeeee608f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTc4OTYxODliMTJlNTUzMzBiNWM4ZTg0YTUwZmRmMmY1YWQ0YmU4ZmY5Yjc4Y2Y2NzNiZDNkZWVlZWU2MDhmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTc4OTYxODliMTJlNTUzMzBiNWM4ZTg0YTUwZmRmMmY1YWQ0YmU4ZmY5Yjc4Y2Y2NzNiZDNkZWVlZWU2MDhmOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjY0NWY4ZDM2NTVjZTEyOWY5NTQ5OTc2YzVkYWQ2Mjg4YzU2YTQyNWJkNWQwMTdkOWJkZGM1MzdjOGQ0MDAyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmMzYmY0YmE4NWI2NDFiMzU1MjAzZWY4NjVmNmY3YTQ3ODQyYTI3ZGFjMjJjN2UzYWIzNTZhNTVjYjY1ZTJmMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_23084378728b462494dd89dc2bbfa790",
+      "statement": "A fábrica roda com claude --agent chief-of-staff.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L128-L128",
+          "version": "repo-lines-v1:sha256:4bb255be62bde93437d3c34dcfa4def6eec605905a5b30099968d31669fb1e12:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJiMjU1YmU2MmJkZTkzNDM3ZDNjMzRkY2ZhNGRlZjZlZWM2MDU5MDVhNWIzMDA5OTk2OGQzMTY2OWZiMWUxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJiMjU1YmU2MmJkZTkzNDM3ZDNjMzRkY2ZhNGRlZjZlZWM2MDU5MDVhNWIzMDA5OTk2OGQzMTY2OWZiMWUxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjhkMGE1OThkNjI1ZmZlOTNiOTY1ODg0Mjg5OWI0MWIwNmFlNDk1ZWQ3YzkzYjgyNjM0NDg2YzZhYjY1ODc2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjBlM2NlMjRkNDg3YjQxOTUxZDlhZTgxZDIwOGI3YmIzZDgyMzQ1MWM3OGE1MWZmMDczM2I1NjUyNzBiMTA4YSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:38:44.761Z"
+  }
+}

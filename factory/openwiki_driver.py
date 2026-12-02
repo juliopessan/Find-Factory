@@ -35,7 +35,8 @@ import ast
 import json
 import os
 import re
-import select
+import queue
+import threading
 import shutil
 import subprocess
 import sys
@@ -80,9 +81,20 @@ class Session:
         self.proc = subprocess.Popen(find_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      text=True, cwd=str(cwd), env=env)
         self.n = 0
+        # leitura em thread + fila: select() em pipe nao funciona no Windows (so em socket)
+        self._lines = queue.Queue()
+        threading.Thread(target=self._pump, daemon=True).start()
         self.info = self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                             "clientInfo": {"name": "find-factory-driver", "version": "1"}}).get("result", {})
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def _pump(self):
+        try:
+            for line in self.proc.stdout:
+                self._lines.put(line)
+        except (OSError, ValueError):
+            pass
+        self._lines.put(None)  # EOF
 
     def _send(self, msg):
         self.proc.stdin.write(json.dumps(msg) + "\n")
@@ -96,13 +108,13 @@ class Session:
             left = deadline - time.monotonic()
             if left <= 0:
                 raise DriverError(f"timeout aguardando resposta do servidor MCP ({READ_TIMEOUT:.0f}s) em {method}")
-            ready, _, _ = select.select([self.proc.stdout], [], [], min(left, 1.0))
-            if not ready:
-                if self.proc.poll() is not None:
+            try:
+                line = self._lines.get(timeout=min(left, 1.0))
+            except queue.Empty:
+                if self.proc.poll() is not None and self._lines.empty():
                     raise DriverError("servidor MCP encerrou: " + self.proc.stderr.read()[-500:])
                 continue
-            line = self.proc.stdout.readline()
-            if not line:
+            if line is None:
                 raise DriverError("servidor MCP encerrou: " + self.proc.stderr.read()[-500:])
             try:
                 msg = json.loads(line)

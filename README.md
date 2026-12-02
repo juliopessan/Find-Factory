@@ -100,7 +100,7 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 | [GitHub CLI](https://cli.github.com) (`gh`) | atual | issues e PRs em rascunho |
 | [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (`az`) + extensão `azure-devops` | atual | *opcional:* work items no Azure Boards |
 | Node.js + npm | **22.22+** | *opcional:* OpenWiki (sem ele, o docs registra `NOT_RUN`) |
-| macOS, Linux ou WSL | — | a fábrica usa `fcntl` (lock de arquivo); Windows nativo não é suportado |
+| macOS, Linux, WSL ou Windows (experimental) | — | lock por `fcntl` ou `msvcrt`; Windows nativo exige Git Bash e `python3` no PATH. Time Mac + Windows: [`docs/specs/team-setup.md`](docs/specs/team-setup.md) (inclui o roteiro de aceitação) |
 
 ### 1. Baixe o repositório
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c6f25da7b6d250a9845f8694d5aca675aa7ca82efce67a165f1a7cad37960fca",
+  "pageVersion": "sha256:067071de8423e453448937ea9bfc38cac191fbe0372be6f07d3d1ce48cf693ff",
   "claims": [
     {
       "id": "claim_6297a7605997438e8caa6792523dc358",
@@ -62,8 +62,12 @@
     },
     {
       "id": "claim_7cfcedb01e0847abbe6b67ca2fe94779",
-      "statement": "Com docs_after_qa, review exige openwiki-update do papel docs mais novo que o último QA/Security.",
+      "statement": "Com docs_after_qa, review exige que exista openwiki-update do papel docs e que ele não seja mais antigo que a última evidência de QA/Security (carimbos em segundos); o gate confere a existência do check, não o status.",
       "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L318-L324",
+          "version": "repo-lines-v1:sha256:7f2304bbce16d6df5344ad2889395deaf83d1405e05c38248242ae9afeb324e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlkZWY1OWQ4YWJmNDQzODYwNGEwNWRjM2I2YzRlZGMxZjhjZGIyODIzMTI3MWFmNzY1ODM3NmNhZmE1YTUxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjFjMTcwZmJlNTBlYmQ2ODY1N2NlZGRiODk3ZmU1MDJjYTMzYWIyZTU1YmZhYjU5ZTZmNzE4NmNjYjZlZDEyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGJkYzFlYzg5NTI1YTM3MGVmMjZjOTYzNWRlNWFlNmRiM2Y4ZjRiZTFlMmUyODYzYzIzOWQ3MGU4ZmUyODFhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDk2MGU4YWUzMGJjMzM3NTZjMWM0YTQ0YTM0N2M5Mzc4MTJiMzQ4NWE0ZTUxNWJiNDQyMjIxZjdjZTUzMmYxNCJ9"
+        },
         {
           "resource": "repo://factory/factory.py#L614-L623",
           "version": "repo-lines-v1:sha256:559cf6d54313cd3ff36bc3fd8e13e1a09645530f09dd23ceafdf35b3b92351ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MmFjODU4MTMyZjI0NjE3MjE4NDU2ZjdlOWIwMzA3YzdlMzhhYjNlYTVlZDc4NGM2ZTQ0MTQ5ZTM3NmUxNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTUyMjcyOTIyMDM3YjJlYmE4ZDg4MTRiY2U4YWY5M2U1N2I4OTYwMWExMzYwYTc5Y2E1YzU3OTBhMWJlYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMDEyYTg3YjE3YjFmOWQ2MjI2MmQ5Y2FiMWVjODZjYWFlZjJlOGY4ZjhjNTRjM2JhYWY5NDA0Y2Y0YWJiYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhMTI2MzQwNDQ5NWM4N2IxODYwOTI0NjcxMDA5MDA3ODk0MmNiMWNiMTRmMTE1MGJhYTlmMzI0OGM3NTJkMTkifQ"
@@ -73,6 +77,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T17:38:44.761Z"
+    "at": "2026-12-02T17:44:37.419Z"
   }
 }

@@ -9,8 +9,8 @@ sources:
   - resource: repo://src/ui/filters.js
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:38:44.761Z
-generated: { by: "claude-code", at: "2026-12-02T17:38:44.761Z" }
+    at: 2026-12-02T17:44:37.419Z
+generated: { by: "claude-code", at: "2026-12-02T17:44:37.419Z" }
 ---
 
 # API de pedidos e UI do filtro
@@ -21,7 +21,7 @@ generated: { by: "claude-code", at: "2026-12-02T17:38:44.761Z" }
 
 ## Formato de data aceito
 
-`_parse` usa `datetime.strptime(value, "%Y-%m-%dT%H:%M:%S")`: só data-hora completa, com segundos. Uma data apenas com o dia (`2026-12-01`) levanta `ValueError`, que não é tratado e vira erro 500 no servidor.
+`_parse` usa `datetime.strptime(value, "%Y-%m-%dT%H:%M:%S")`: só data-hora completa, com segundos. Uma data apenas com o dia (`2026-12-01`) levanta `ValueError` dentro de `list_orders`. Nada no caminho trata essa exceção (`Handler.do_GET` não tem `try/except`), então **não há resposta de erro HTTP**: o `http.server` da biblioteca padrão apenas imprime o traceback no servidor e fecha a conexão. Observado com `curl` em 2026-12-02: nenhuma resposta; uma requisição com data-hora completa devolve `200`.
 
 ## Filtro
 
@@ -33,4 +33,4 @@ generated: { by: "claude-code", at: "2026-12-02T17:38:44.761Z" }
 
 ## UI
 
-`src/ui/filters.js` envia o formulário para `/pedidos`. Quando a resposta não é `ok`, mostra apenas "Filtro invalido", sem o motivo, e limpa a lista. No caminho de sucesso monta a lista atribuindo `innerHTML`, interpolando o nome do cliente vindo da API.
+`src/ui/filters.js` envia o formulário para `/pedidos`. Quando a resposta não é `ok`, mostra apenas "Filtro invalido", sem o motivo, e limpa a lista. Esse ramo só roda quando o servidor responde: o `fetch` não está dentro de `try/catch`, então no caso da data só com o dia (conexão fechada sem resposta) a promessa rejeita e a tela não mostra mensagem alguma. No caminho de sucesso monta a lista atribuindo `innerHTML`, interpolando o nome do cliente vindo da API.

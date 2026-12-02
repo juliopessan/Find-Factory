@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d3a54f7c8569cabc44edbe4922845bba4b283b1ae02b422516f39a65953288af",
+  "pageVersion": "sha256:4520d519d13ef55293c05f68095f5067162694309b6fbfbece675004a7dff777",
   "claims": [
     {
       "id": "claim_b6a2141dcb16447e8c90134261561396",
-      "statement": "_parse aceita somente o formato %Y-%m-%dT%H:%M:%S; uma data só com o dia levanta ValueError.",
+      "statement": "_parse aceita somente o formato %Y-%m-%dT%H:%M:%S; uma data só com o dia levanta ValueError dentro de list_orders.",
       "evidence": [
         {
           "resource": "repo://src/api/orders.py#L12-L14",
           "version": "repo-lines-v1:sha256:22cf956b084f5da9cbc8dcf3cfd70e36b4d52ba34a2cad820e08430926bf4fc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE1MzU2OWFjNTAyZmU3YjAyMjk5MmNkZGJkZjc5M2Y5M2Y0ZDBiMjk0ZDQzY2Q3ZjljOTE1ZmQ0ZDEwMDY2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzUzZDg5ZGRiZTBkOTc0ZGFjYTljMzEwZTZhMmZjOTJhYTdkYzc5ODkyNWRiMjhlMDgwMDdmOTg2NTk3M2FiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDNkMTcxZGU3NTQzMWEwMjFhMGQ5NGZhNzZmYWJmMGQ3MTM5Yzg5OGMxYTBiNDRiNDNjYTYwOTAzZmExYjg0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1ODE0ZmVlMjQxNDU2ZWZlNmMzZDM4YTFkZjhmZmMyMTRlMTY3NDQ1MmY1YzY2OWQ3ZTEwNWNkYWQyNjIwMSJ9"
+        },
+        {
+          "resource": "repo://src/api/orders.py#L17-L25",
+          "version": "repo-lines-v1:sha256:2f7f2057a855c90eb3561239383f7512fef88883b87c4afc7f033d45aa6c0bf8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQwZjRiZDVlMjk1MWVkMzY2MGMzZmU1OTQ5NjJlY2M5OWUyNjk4MzVhNjQ5NzRkNDQ2Zjk0NWQyMTBjZDE1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYwZjJmODA1NGQ4N2I0NTUxMmRhMDUzODFjMGMzODRmNWYwNmE4MWM1YzAzNmUxYWU4N2JiNzNmOGM3ZWI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzA0ZDUyZTkwOWY1MzVlODU2M2FjMGRhMjE2NDZmOTljMDJhYmUyNzBhNDZjZGViMzlmM2RhNTczNDU3MDc5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
     },
@@ -61,10 +65,30 @@
           "version": "repo-lines-v1:sha256:d831fffe7a634451435e0952b3e1d267e9f2acd09ad3ff13c741ceb17dd23dee:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDgzMWZmZmU3YTYzNDQ1MTQzNWUwOTUyYjNlMWQyNjdlOWYyYWNkMDlhZDNmZjEzYzc0MWNlYjE3ZGQyM2RlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDgzMWZmZmU3YTYzNDQ1MTQzNWUwOTUyYjNlMWQyNjdlOWYyYWNkMDlhZDNmZjEzYzc0MWNlYjE3ZGQyM2RlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmEwZjM3MTY4Njg4NDQ3N2U0OTJkMjQ0ZTQyNjczZTY2YzE0NzcxOTdjNTczMDM1ODQ2Mjc4Nzg3MGY1Y2QxNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_d02db9a3f43040a2b8b05bb64f38e213",
+      "statement": "Handler.do_GET não trata exceções de list_orders (não há try/except), então um ValueError não é convertido em resposta HTTP de erro.",
+      "evidence": [
+        {
+          "resource": "repo://src/api/server.py#L10-L20",
+          "version": "repo-lines-v1:sha256:0b3fa6b7360bc7121aa8ef0f7838dfc2938dd704566c2e1fccd0e4130e3f9857:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNjlkYWY2YWQ3NmQwZGJiYjUyMWE4MTYxMGU0MDQ1NWE3OGVjNjIzNDE2YzkxZTA3OTkzNGYwODEwYTNmZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViYzljYTM1YTI2MDgzYTY3YjBhNWI2MWMxN2E0ZGIyNGZhY2YzZDc0ZDg1MGVjNjZiZDRjY2Q4N2ZkNDM5NTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwOGUzMDVlYzUxNWU3MDY0ZTg1Y2ZjZTMwODYxOGJkZGZkYzJiMGU4YmM5MDBjMGM5OWE2MTUzNTE3ODNhYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb166cc88e894a98a8694dc8c14c0972",
+      "statement": "O fetch em filters.js não está dentro de try/catch; só uma resposta não-ok mostra 'Filtro invalido'.",
+      "evidence": [
+        {
+          "resource": "repo://src/ui/filters.js#L5-L8",
+          "version": "repo-lines-v1:sha256:81ef088c59d0485be01b1ac469673ae61d3658211e270fdd8d74e884de6f9448:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWRmYjE1ODZjYzQ0ZWEwOTViZTRjNDE4NDJmMGZlMTk4YTM4MTMwZTg3NzQ5ZDVkMmIwZDA0ZmMzNmFkMjQzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdjYTY3ZmI3ODdjOGQ5MDg0YzY5MWZkZGIzNjM0MTVjZDk5N2E5NTg1YTNlZDkxZTdiYTAxM2NmZTkzN2ZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjFkN2M1ZmE4OWMwODZmMDQwM2Y3ZjkxY2IxNjkxNTNiMTQwMjQzZjAwYjBmYzBlZWI4ZTg5YjdjM2Y0OTQ0ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDBjMjM3ZGIyNzM2ZmMxYjBhMWI3YjA3YjAxOTBjOTJkODU4NmE0OGMzNzk5OTcyYWUzZGFjZmJlZWMxYTEyMiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T17:38:44.761Z"
+    "at": "2026-12-02T17:44:37.419Z"
   }
 }

@@ -9,8 +9,8 @@ sources:
   - resource: repo://.claude/settings.json
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:38:44.761Z
-generated: { by: "claude-code", at: "2026-12-02T17:38:44.761Z" }
+    at: 2026-12-02T17:44:37.419Z
+generated: { by: "claude-code", at: "2026-12-02T17:44:37.419Z" }
 ---
 
 # Hooks e travas de segurança
@@ -19,13 +19,13 @@ Os hooks aplicam por máquina o que antes era só promessa de prompt. São **def
 
 ## bash_guard (PreToolUse em Bash)
 
-Analisa o comando por **tokens** (`shlex`), não por regex sobre texto: aspas, escapes e concatenação são resolvidos antes das regras, e texto de mensagem nunca é confundido com comando. Tem dois modos: o **principal** (sessão do orquestrador ou humano) é uma lista negra; o **estrito** (subagentes) é uma lista de permissão em que revisores só leem. O modo estrito é ativado quando o payload traz `agent_id` ou quando `FACTORY_BASH_MODE=strict`. Qualquer erro interno bloqueia (falha fechada).
+Analisa o comando por **tokens** (`shlex`), não por regex sobre texto: aspas, escapes e concatenação são resolvidos antes das regras, e texto de mensagem nunca é confundido com comando. Tem dois modos: o **principal** (sessão do orquestrador ou humano) é uma lista negra; o **estrito** (subagentes) é uma lista de permissão em que revisores só leem. O modo estrito é ativado quando o payload traz `agent_id` de um agente que **não** é o `chief-of-staff` (o orquestrador fica no modo principal) ou quando `FACTORY_BASH_MODE=strict`. Qualquer erro interno bloqueia (falha fechada).
 
 `check_push` recusa `--force`, `--delete`, `--mirror`, flags curtas combinadas com `f`/`d`, refspecs com `+`, glob ou deleção, e push para `main`/`master`.
 
 ## scope_guard (PreToolUse em Write/Edit)
 
-O estado da Factory nunca é escrito por Write/Edit. Em branch de card (`factory/FF-NNN`) só se escreve dentro das fatias: com o card em `build`, nas fatias de código; com o card em `qa`, somente nas fatias de dono `docs`. Qualquer outra coluna é bloqueada; HEAD solto e nomes de branch parecidos também. Falha fechada.
+O estado da Factory nunca é escrito por Write/Edit. Em branch de card (`factory/FF-NNN`) só se escreve dentro das fatias: com o card em `build`, nas fatias de código; com o card em `qa`, somente nas fatias de dono `docs`. Qualquer outra coluna é bloqueada; HEAD solto e nomes de branch parecidos também. Falha fechada. O contexto de card é reconhecido pela branch `factory/FF-*` ou pelo caminho de worktree `/wt/FF-N`. Fora de branch de card, editar `.claude/hooks|agents|commands`, `settings.json`, `.mcp.json` ou `factory/*.py|.sh` pede confirmação (`ask`): os hooks não se desligam sem um humano ver.
 
 ## A decisão do gate
 

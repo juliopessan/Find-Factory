@@ -7,8 +7,8 @@ sources:
   - resource: repo://factory/factory.py
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:38:44.761Z
-generated: { by: "claude-code", at: "2026-12-02T17:38:44.761Z" }
+    at: 2026-12-02T17:44:37.419Z
+generated: { by: "claude-code", at: "2026-12-02T17:44:37.419Z" }
 ---
 
 # Estados, gates e retentativas
@@ -31,4 +31,4 @@ Há três gates: `implementation`, `merge` (libera o acompanhamento e a entrega,
 
 ## Docs depois do QA
 
-Com `docs_after_qa` ligado, `docs_gate` só deixa o card ir para `review` se existir a evidência `openwiki-update` registrada pelo papel `docs` e **mais nova** que a última evidência de QA ou Security. Se o QA rodar de novo depois do docs, o docs precisa rodar de novo.
+Com `docs_after_qa` ligado, `docs_gate` exige que exista a evidência `openwiki-update` registrada pelo papel `docs` e que ela **não seja mais antiga** que a última evidência de QA ou Security (carimbos em segundos: valores iguais passam). Se o QA rodar de novo depois do docs, o docs precisa rodar de novo. O gate confere a *existência* do check, não o status: um `FAIL` deixa o desfecho `reprovado` e um `NOT_RUN` vira ressalva, pelo cálculo de `outcome`.

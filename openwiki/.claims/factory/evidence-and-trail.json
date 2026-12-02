@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:85196e39cecf66729f2133b54a90013336f70dfa480fe3f54b29fe4226952980",
+  "pageVersion": "sha256:3ea5570affb30c43096ec82caa642e164e345b8c3aab274579050213df5e3633",
   "claims": [
     {
       "id": "claim_bedaaa62e75f40488cde78569bbf69d7",
@@ -14,7 +14,7 @@
     },
     {
       "id": "claim_3c4a36fc2a92464cb7ca957506a80ab2",
-      "statement": "make_evidence exige ref para PASS, URL válida para ci/observed, respeita os kinds por papel e rebaixa product-tests lido para NOT_RUN.",
+      "statement": "make_evidence exige ref para PASS; um PASS de ci/observed exige URL válida (FAIL e NOT_RUN não precisam); respeita os kinds por papel e rebaixa product-tests lido para NOT_RUN.",
       "evidence": [
         {
           "resource": "repo://factory/factory.py#L327-L350",
@@ -44,7 +44,7 @@
     },
     {
       "id": "claim_8085bec5ba5c40319ad8f7cd2eac4a0c",
-      "statement": "ingest valida o relatório inteiro antes de gravar (atômico); o builder deve declarar files_changed.",
+      "statement": "ingest valida o relatório inteiro antes de gravar qualquer coisa e só então grava o card e, em seguida, a trilha (falha de validação não deixa rastro; falha na trilha após o save pode divergir); o builder deve declarar files_changed.",
       "evidence": [
         {
           "resource": "repo://factory/factory.py#L362-L388",
@@ -73,6 +73,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T17:38:44.761Z"
+    "at": "2026-12-02T17:44:37.419Z"
   }
 }

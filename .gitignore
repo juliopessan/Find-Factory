@@ -1,6 +1,9 @@
 __pycache__/
 *.pyc
 factory/cards/*.json
+factory/cards/*.tmp
 factory/specs/*.md
 factory/reports/*.md
 factory/trail.jsonl
+factory/dispatch.jsonl
+factory/.lock

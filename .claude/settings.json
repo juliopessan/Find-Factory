@@ -1,4 +1,8 @@
 {
+  "enabledMcpjsonServers": [
+    "factory",
+    "openwiki"
+  ],
   "permissions": {
     "allow": [
       "Bash(python3 factory/factory.py *)",
@@ -9,7 +13,30 @@
       "Bash(gh pr checks *)",
       "Bash(gh pr comment *)",
       "Bash(gh run view *)",
-      "Bash(az boards work-item *)"
+      "Bash(az boards work-item *)",
+      "mcp__factory__factory_board",
+      "mcp__factory__factory_card",
+      "mcp__factory__factory_trail",
+      "mcp__factory__factory_wave",
+      "mcp__factory__factory_scope_check",
+      "mcp__factory__factory_ingest_report",
+      "mcp__factory__factory_verify_trail",
+      "mcp__factory__factory_stats",
+      "mcp__openwiki__openwiki_begin",
+      "mcp__openwiki__openwiki_submit_plan",
+      "mcp__openwiki__openwiki_next_page",
+      "mcp__openwiki__openwiki_inspect_page_claims",
+      "mcp__openwiki__openwiki_submit_page",
+      "mcp__openwiki__openwiki_finish",
+      "mcp__openwiki__openwiki_search",
+      "mcp__openwiki__openwiki_read",
+      "Bash(python3 factory/openwiki_driver.py *)",
+      "Bash(python3 factory/ci_identify.py *)",
+      "Bash(python3 factory/ci_lint_workflows.py *)"
+    ],
+    "ask": [
+      "Bash(*factory.py*gate*approve*)",
+      "Bash(*factory.py*gate*refuse*)"
     ],
     "deny": [
       "Bash(gh pr merge *)",
@@ -20,6 +47,68 @@
       "Bash(git merge *)",
       "Read(./.env)",
       "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_start.py\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/prompt_guard.py\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash_guard.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_guard.py\""
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch_log.py\" start"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch_log.py\" stop"
+          }
+        ]
+      }
     ]
   }
 }

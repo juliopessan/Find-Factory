@@ -5,5 +5,5 @@ Filtro de datas com hora. O filtro da API de pedidos quebra quando a data vem so
 Criterio: o endpoint devolve 400 quando o fim do intervalo e anterior ao inicio.
 
 ## Comportamento atual (bug plantado)
-- `GET /pedidos?inicio=2026-12-01` -> ValueError (500 no servidor): so aceita `YYYY-MM-DDTHH:MM:SS`.
+- `GET /pedidos?inicio=2026-12-01` -> `ValueError` sem tratamento: o servidor imprime o traceback e fecha a conexao **sem resposta HTTP** (nao e um 500; verificado com `curl`). So aceita `YYYY-MM-DDTHH:MM:SS`.
 - `inicio` > `fim` -> 200 com lista vazia (deveria ser 400).

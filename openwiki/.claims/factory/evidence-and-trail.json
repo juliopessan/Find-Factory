@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:3ea5570affb30c43096ec82caa642e164e345b8c3aab274579050213df5e3633",
+  "claims": [
+    {
+      "id": "claim_bedaaa62e75f40488cde78569bbf69d7",
+      "statement": "Só os kinds ci e observed contam como execução; os kinds são read, ci, observed e operator.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L45-L46",
+          "version": "repo-lines-v1:sha256:18dbedd92971217150ffb9264c77324e576b418f8962042e5947d7daea51a7e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlhZjAyYjc4MGI3YTgyOGViMjNiYzBjMDQ0ZDMwNjVjZDgxNTgzNTdkODExNzIwYmVhMWE4ZmFmZmU5NTQ1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDBlZGQxZjQ0Zjg5Y2YyYjg4ZmU1M2E0MjkyNDVkNjc1MzcyMDE0OGE5Y2MxMmZjM2VkNDhjYTY2NTc3NTJhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGIwYmQ0NDIzMTU2Yzg1NDMwM2VmZmYyNzIxM2IyMjQyOGIzYmExZTI5ZDVhMmMyZGU5MGRiYzRhNTVmOTc1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzAxYTNkMDhkZDc1YzgwMzg5YzUxOTBmM2RkZjhiNTUyNWNjZDNjNWJlYzdjN2U4ZTgzZjRmNWQ3MmI3MDA0MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c4a36fc2a92464cb7ca957506a80ab2",
+      "statement": "make_evidence exige ref para PASS; um PASS de ci/observed exige URL válida (FAIL e NOT_RUN não precisam); respeita os kinds por papel e rebaixa product-tests lido para NOT_RUN.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L327-L350",
+          "version": "repo-lines-v1:sha256:c3f8c34b6328876314d42dde38031c1c5e8fd57da7cd000b48b30d5add6b620e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlYWUyMWZhMzI0MmQxZmI3NDMwZjYyODMwZGM1ODM0Mzk0ODkxYmM2ZjdmODkwMDRhYzk2NWFkMGI1ZjJiYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4YzRhMjAxMTIwOGQ3MDJlYmE4MWE5MmY3Y2FjNWI4Mjg2MWUxY2Y2ZTkxMDFhOGEwMDI0ODY5ZDZkYTIxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxNTE5Yjg4OTFiMjc5MTJmYjBhODU5M2IxNTA2MTBkN2ZiZWYzZDMzZTJlNzMwZmEwNGI1NzliODJmYTNhZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0NGI0ZjA0YmE5MTdmYzUzZDIxOTBjNDIyM2UyMTM3NDU3OWM4ZDdkMmNmMzlmMjg5ZjRlNjAwMWFhZTBhOTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_030f156fea45465099df4b204602f95d",
+      "statement": "Um FAIL só é substituído por quem o registrou ou pelo chief-of-staff.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L305-L315",
+          "version": "repo-lines-v1:sha256:c05a70a6f4a3cc2124f2d634eccb342981a050d495d8ec867ef5da3c4e07f5c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0MjBiYjlkMzFlNmY3MDM1NTM3NjFiNjZlZWI5NTAzZDg2OTdiZjIxMmUwYWI4NzRjZTI0ZWUxM2ViMmRkZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiY2VlNTc5OTUzMGQzMGI1YjQ0N2I1MTA0NDdmOWYwOGI2NzJiMzQ0ODI5ZGEwY2QwYzBlOTdlYWRkODM0ZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwYTZkMTBkZDg1ZmVkYmUyMmIwN2Q3ZTczMmVmOTllOWE0YzRlNmFiOWFhMDM5NWI0M2RhMzk3MjA4ZTFkZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmZGQ2NjA2NDIxNTE4MGY5MjE0OTBlOGVmZmEzOWY5NDliOGY4YjI1NzUxNjAwOGMwNjQwMjRiZjExODIxYTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_19a8c97003e94f8296afcfc6378f244a",
+      "statement": "outcome calcula reprovado, aceito ou aceito-com-ressalvas a partir da evidência vigente.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L318-L324",
+          "version": "repo-lines-v1:sha256:7f2304bbce16d6df5344ad2889395deaf83d1405e05c38248242ae9afeb324e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlkZWY1OWQ4YWJmNDQzODYwNGEwNWRjM2I2YzRlZGMxZjhjZGIyODIzMTI3MWFmNzY1ODM3NmNhZmE1YTUxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjFjMTcwZmJlNTBlYmQ2ODY1N2NlZGRiODk3ZmU1MDJjYTMzYWIyZTU1YmZhYjU5ZTZmNzE4NmNjYjZlZDEyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGJkYzFlYzg5NTI1YTM3MGVmMjZjOTYzNWRlNWFlNmRiM2Y4ZjRiZTFlMmUyODYzYzIzOWQ3MGU4ZmUyODFhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDk2MGU4YWUzMGJjMzM3NTZjMWM0YTQ0YTM0N2M5Mzc4MTJiMzQ4NWE0ZTUxNWJiNDQyMjIxZjdjZTUzMmYxNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8085bec5ba5c40319ad8f7cd2eac4a0c",
+      "statement": "ingest valida o relatório inteiro antes de gravar qualquer coisa e só então grava o card e, em seguida, a trilha (falha de validação não deixa rastro; falha na trilha após o save pode divergir); o builder deve declarar files_changed.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L362-L388",
+          "version": "repo-lines-v1:sha256:92bb540b4eae3227b4e28664d26d9ffa9f55281f77bf5da4516d2588a4864175:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNTUzMDQwODA5NjBhMGYyNjkwOTJmMDA1OWI0NmQ3ZjBlNjExZWM4ZmI2MTI4N2Q1ODExZjJjZTc2ZDFlOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkNWJlYWZlNGUzODZlNzgzYmM2Yjc2NzgwOWE3Y2M1NmFmOTgzZDAzZDE1MzM5MDFkMDQwZjc3OGZiODUyYzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyOWE5MjU1ODFhNjQ2NTI1ZjQ0NWE3NzMzNzQyNGU3MzRkNzFjNjVlYmY0ZTkwYWZmZDQ4ZTg5YWRmOWQ5MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MTY1MzZlYzI0MmMzMzk0ZGU4ODVkNjhjNGE4OTYyNDQ1OTFhMDlkZWQ5ODMwNGQ5MGVlNzQwM2M4YWMzZGEifQ"
+        },
+        {
+          "resource": "repo://factory/factory.py#L391-L420",
+          "version": "repo-lines-v1:sha256:149756d402afa534b7fe3cd3a4bf18fcbb0623193b94192821a4525f692e44a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkMDE2ZTYzNTI4NTMwYzhjMzllOTU2NDRkN2QzODc4MjNlYzRiYTVhNzY1ZDEyYjQyY2IzMWU5ZDBhMGZlZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzZTI5ZjZmNWJmM2I0YmMwNWEzMTc3OTRiYjM3OTU5OTY2MTAzNmVmNjI2YTc1OTg4YzcwYmMyNmZmOTViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MWEzMmE3Mjg3NzAyMDBmOGI5OTZiYjVhYjgyNzJiY2NkMmFmYmNjMzYzMTExZjU5ZmM4MjdlNzU1MDA3NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkZTY3NTYyZDk1YmQ4ZjQ1YzQ3NTYyZTliNzRhNzc5MzEyMWRkYzlmZGU0NjEyNTU3YTcxNzQxYmY3OGVjMWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f58f8f7d5b9b4600a43fb510dc3f7689",
+      "statement": "A trilha é encadeada por hash e verify_trail detecta adulteração, ausência e, com âncora, truncamento.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L184-L195",
+          "version": "repo-lines-v1:sha256:701210c509465417e3cb6db9040fcca2835c3e57882f7ad6272a940197841442:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkNThjZmUyOGFjN2UzNzE1ZmE1NzU3ODM3MTJmOTcwYjk0M2Q0ZWVjNDUyOTM3Yzg2NDdhYTM2ZWE1MWFhYTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiZGM1OTA4MGE0NDYyZWViZGI2NTM4YTRmZWUyZDYxNGEyZGIzMWIyNTFlZTJkNzQ5ZmYzNGVmZWI1ODBiZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmODhlMDY5MWNmNmZlYzBlMDU2OTEzZmUwYjFlMGUwN2FiOTY5ZmM1NmE1NjliNWQ2YWU5M2Y1NjEzNmU3OTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzM2Y2ZmQ2ZjY1OGQ1MzU5Nzg1N2EwMmFkNDI5ZTliMDQ2MmQ0NjIyNWQwNWE1ZTc2ZGVjNDVhODdkZjYzMTQifQ"
+        },
+        {
+          "resource": "repo://factory/factory.py#L198-L228",
+          "version": "repo-lines-v1:sha256:f88c0f335bbbc4a14480ee63a881743497ee859e6ad38907418420d76c3a8af6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYzc3NDE5ODk5MGNmODcyYjNiMzUxM2IyY2IyZTI1NmQzMjZjNGRmZDlmOTg2NGRhOTZmN2EyZDUzMzg5NzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3YTkzMmJiZTQ2NmY2MzU3ZjQ1YmVhMmM0ODZhYjkzNTUxMzIyN2Q3NDIzMTk5ZWFmOGE0OWY3NmFmNDU0Y2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0Nzc2MGZjZjkzZjkxNmJlN2I5YjY0Mzc4Y2UyZDFjODJlNTkxNjdlMTZlNDYxMTljOWI1MDA5NWEwNTJlNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmMTNiOTJiYzczNWIyYTY4MDIyMGE5OThmZDlmYjcwZDllNjQzYzYyNmM4NjkwYmI1NzUxNzU4MzMxNGY4NjQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:44:37.419Z"
+  }
+}

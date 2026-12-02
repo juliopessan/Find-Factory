@@ -1,0 +1,160 @@
+name: CI
+
+# Roda na abertura/atualizacao do PR, na APROVACAO do PR e no push para main.
+# Sem segredos e com token somente leitura: um PR nao consegue usar este workflow para escrever em nada.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # um grupo por TIPO de evento: uma revisao so-comentario nao cancela o CI do PR
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identify:
+    name: identify
+    # em revisao so interessa a aprovacao
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      card: ${{ steps.id.outputs.card }}
+      kinds: ${{ steps.id.outputs.kinds }}
+      run_product_tests: ${{ steps.id.outputs.run_product_tests }}
+      touches_workflows: ${{ steps.id.outputs.touches_workflows }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          # na aprovacao, testa exatamente o commit aprovado
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Identificar o que mudou
+        id: id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_BRANCH: ${{ github.event.pull_request.head.ref }}
+          CI_PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            gh api "repos/$REPO/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
+          else
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt" 2>/dev/null || git ls-files > "$RUNNER_TEMP/changed.txt"
+          fi
+          python3 factory/ci_identify.py identify --paths-file "$RUNNER_TEMP/changed.txt" --github-output
+
+  factory-tests:
+    name: factory-tests
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Travas da fabrica (CLI, hooks, MCP, driver, CI)
+        run: python3 -m unittest discover -s tests -v
+
+  product-tests:
+    name: product-tests
+    needs: identify
+    # mudanca so de docs/wiki dispensa; "pulado" conta como aprovado em checks obrigatorios.
+    # Se `identify` falhar, NAO dispensa: roda por seguranca (falha fechada).
+    if: ${{ always() && (github.event_name != 'pull_request_review' || github.event.review.state == 'approved') && (needs.identify.result != 'success' || needs.identify.outputs.run_product_tests == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Testes do produto
+        run: python3 -m unittest tests.test_orders -v
+
+  workflow-lint:
+    name: workflow-lint
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Seguranca dos workflows (SHA fixado, permissions, sem injecao, sem auto-merge)
+        run: python3 factory/ci_lint_workflows.py .
+
+  wiki-check:
+    name: wiki-check
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Integridade da wiki do OpenWiki (JSON, frontmatter, manifesto)
+        run: python3 factory/ci_identify.py wiki-check --root .
+
+  ready-report:
+    name: ready-report
+    # so na aprovacao: resume o estado e lembra que o merge e humano
+    if: ${{ always() && github.event_name == 'pull_request_review' && github.event.review.state == 'approved' }}
+    needs: [identify, factory-tests, product-tests, workflow-lint, wiki-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Resumo da aprovacao
+        env:
+          CARD: ${{ needs.identify.outputs.card }}
+          KINDS: ${{ needs.identify.outputs.kinds }}
+          R_FACTORY: ${{ needs.factory-tests.result }}
+          R_PRODUCT: ${{ needs.product-tests.result }}
+          R_LINT: ${{ needs.workflow-lint.result }}
+          R_WIKI: ${{ needs.wiki-check.result }}
+          TOUCHES_WORKFLOWS: ${{ needs.identify.outputs.touches_workflows }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 factory/ci_identify.py report --event approved --card "$CARD" --kinds "$KINDS" \
+            --factory "$R_FACTORY" --product "$R_PRODUCT" --lint "$R_LINT" --wiki "$R_WIKI" \
+            --touches-workflows "$TOUCHES_WORKFLOWS" --run-url "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"

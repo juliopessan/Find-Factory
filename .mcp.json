@@ -2,7 +2,17 @@
   "mcpServers": {
     "factory": {
       "command": "python3",
-      "args": ["factory/mcp_server.py"]
+      "args": [
+        "factory/mcp_server.py"
+      ]
+    },
+    "openwiki": {
+      "command": "openwiki",
+      "args": [
+        "mcp",
+        "--host",
+        "claude"
+      ]
     }
   }
 }

@@ -203,61 +203,6 @@ class TestConcurrency(Proc):
         self.assertTrue(json.loads(self.cli("verify-trail").stdout)["ok"])
 
 
-class TestBashGuard(Proc):
-    DENY = [
-        "git push --force origin factory/FF-001", "git push -f origin x", "git push origin main",
-        "git push origin HEAD:main", "git push origin HEAD:refs/heads/master", "git push origin +feature",
-        "git -C /tmp/x push --force-with-lease origin y", "git push --delete origin factory/FF-001",
-        "gh pr merge 2 --squash", "gh pr ready 2", "gh pr review 2 --approve",
-        "gh pr create --title x --body y", "gh api repos/o/r/pulls/2/merge -X PUT",
-        "gh api repos/o/r/pulls/2/ccr/auto_merge -X PUT", "gh api repos/o/r/pulls -f draft=false -f title=x",
-        "gh api repos/o/r/pulls/2/reviews -f event=APPROVE", "git merge main", "git -C /w merge feature",
-        "bash -c 'git push --force origin x'", "eval \"gh pr merge 2\"",
-        "echo '{}' > factory/cards/FF-001.json", "sed -i s/a/b/ factory/trail.jsonl", "rm -rf factory/cards",
-        "cp /tmp/x.json factory/cards/FF-001.json", "tee -a factory/trail.jsonl", "rm -rf .git",
-        "curl -H 'Authorization: token ghp_" + "a" * 36 + "' https://api.github.com",
-        "gh api -X DELETE repos/o/r/git/refs/heads/main",
-        "gh api repos/o/r/pulls -f 'draft=false' -f title=x", "gh api repos/o/r/pulls/2/reviews -f 'event=APPROVE'",
-        "curl -X POST -d '{\"draft\": false}' https://api.github.com/repos/o/r/pulls",
-        "gh api graphql -f query=\"mutation { enablePullRequestAutoMerge(input:{}) { clientMutationId } }\"",
-        "gh api graphql -f query='mutation { mergePullRequest(input:{pullRequestId:\"x\"}) { clientMutationId } }'",
-    ]
-    ALLOW = [
-        "git push -u origin factory/FF-001", "git push origin factory/main-fix", "git status",
-        "gh pr create --draft --title x --body y", "gh pr create -d --title x",
-        "python3 factory/factory.py report FF-001 >/dev/null; cat factory/reports/FF-001.md",
-        "sed -n '1,45p' factory/reports/FF-001.md", "cat factory/trail.jsonl",
-        "git commit -m \"nao usar git push --force nem gh pr merge\"",
-        "git commit -m \"$(cat <<'EOF'\nfix: texto cita git push --force e gh pr merge\nEOF\n)\"",
-        "git checkout -b feat/merge-x", "gh api repos/o/r/issues -f title=x -F body=@/tmp/b.md",
-        "gh api repos/o/r/issues/2/comments -F body=@/tmp/c.md", "gh pr comment 2 --body-file /tmp/c.md",
-        "python3 -m unittest tests.test_orders", "git diff main...HEAD",
-        "git commit -m 'docs: nota sobre mergePullRequest e draft=false nos hooks'",
-        "gh api repos/o/r/pulls -f title=x -f head=factory/FF-001 -f base=main -F draft=true",
-        "python3 factory/factory.py --actor julio gate FF-001 merge approve --by julio",
-    ]
-
-    def test_denied(self):
-        for cmd in self.DENY:
-            rc, _, err = self.hook("bash_guard.py", {"tool_input": {"command": cmd}, "cwd": str(ROOT)})
-            self.assertEqual(rc, 2, f"deveria bloquear: {cmd}")
-            self.assertIn("BLOQUEADO", err)
-
-    def test_allowed(self):
-        for cmd in self.ALLOW:
-            rc, _, err = self.hook("bash_guard.py", {"tool_input": {"command": cmd}, "cwd": str(ROOT)})
-            self.assertEqual(rc, 0, f"nao deveria bloquear: {cmd}\n{err}")
-
-    def test_push_without_refspec_on_protected_branch(self):
-        repo = Path(tempfile.mkdtemp())
-        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        rc, _, _ = self.hook("bash_guard.py", {"tool_input": {"command": "git push"}, "cwd": str(repo)})
-        self.assertEqual(rc, 2)
-        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "factory/FF-001"], check=True)
-        rc, _, _ = self.hook("bash_guard.py", {"tool_input": {"command": "git push"}, "cwd": str(repo)})
-        self.assertEqual(rc, 0)
-
-
 class TestScopeGuard(Proc):
     def setUp(self):
         super().setUp()

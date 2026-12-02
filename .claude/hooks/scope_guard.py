@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""PreToolUse(Write|Edit|MultiEdit|NotebookEdit).
+"""PreToolUse(Write|Edit|MultiEdit|NotebookEdit) da Find Factory. Falha FECHADA.
 
 1. Estado da Factory (cards, specs, reports, trilha) nunca e escrito por Write/Edit: so via CLI.
-2. Em branch `factory/FF-NNN` o card esta em construcao: so e permitido escrever dentro das
-   fatias do card, e so enquanto ele estiver na coluna `build`. Isso aplica por maquina o
-   que antes era so instrucao de prompt ("escreva somente nos caminhos da fatia").
+   Vale para o checkout principal E para qualquer worktree (resolvido por --git-common-dir).
+2. Em branch de card (`factory/FF-NNN`) so se escreve dentro das fatias do card:
+     * card em `build`: fatias de dono diferente de `docs` (builder);
+     * card em `qa`:    somente fatias de dono `docs` (agente de docs apos o QA, ex.: openwiki/).
+   Qualquer outra coluna: bloqueado. Branch `factory/FF-*` sem card valido, HEAD solto e nomes
+   parecidos (factory/FF-001-x, factory/ff-001) tambem sao bloqueados.
+3. `.claude/`, `.mcp.json` e `factory/*.py|.sh` fora de branch de card pedem confirmacao (`ask`):
+   os hooks nao desligam a si mesmos sem um humano ver.
 """
 import json
 import os
@@ -13,10 +18,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-from _common import deny, factory_home, read_input
+from _common import PROJECT, deny, factory_home, read_input
 
-STATE_NAMES = ("cards", "specs", "reports")
+STATE_DIRS = ("cards", "specs", "reports")
 STATE_FILES = ("trail.jsonl", "dispatch.jsonl", ".lock")
+WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+SELF_PROTECT_RE = re.compile(r"(^|/)(\.claude/(hooks|agents|commands)/.+|\.claude/settings(\.local)?\.json|\.mcp\.json|factory/[^/]+\.(py|sh|json))$")
+
+
+def git(top, *args):
+    try:
+        out = subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except Exception:
+        return ""
 
 
 def toplevel(start):
@@ -28,52 +43,83 @@ def toplevel(start):
 
 
 def branch_of(top):
-    for cmd in (["symbolic-ref", "--short", "HEAD"], ["rev-parse", "--abbrev-ref", "HEAD"]):
-        try:
-            out = subprocess.run(["git", "-C", str(top), *cmd], capture_output=True, text=True, timeout=5)
-            if out.returncode == 0 and out.stdout.strip():
-                return out.stdout.strip()
-        except Exception:
-            pass
-    return ""
+    return git(top, "symbolic-ref", "--short", "HEAD") or ""
+
+
+def state_roots(top):
+    """factory_home() (ativo, primeiro) + o factory/ do checkout principal que este worktree compartilha."""
+    roots = [Path(os.path.realpath(factory_home()))]
+    common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir") if top else ""
+    extra = [Path(os.path.realpath(Path(common).parent / "factory"))] if common else []
+    extra.append(Path(os.path.realpath(PROJECT / "factory")))
+    return roots + [r for r in extra if r not in roots]
+
+
+def ask(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                             "permissionDecisionReason": f"[Find Factory] {reason}"}}))
+    sys.exit(0)
 
 
 def main():
     inp = read_input()
+    tool = inp.get("tool_name", "")
     ti = inp.get("tool_input") or {}
     raw = ti.get("file_path") or ti.get("notebook_path")
-    if not raw:
+    if not isinstance(raw, str) or not raw.strip():
+        if tool in WRITE_TOOLS or not tool:
+            deny("escrita sem caminho identificavel (file_path/notebook_path ausente): bloqueada por seguranca")
         return
     path = Path(raw)
     if not path.is_absolute():
         path = Path(inp.get("cwd") or ".") / path
     path = Path(os.path.realpath(path))
 
-    home = Path(os.path.realpath(factory_home()))
-    if path.parent == home and path.name in STATE_FILES or any(
-            home / n in (path, *path.parents) for n in STATE_NAMES):
-        deny("estado da Factory so muda via `python3 factory/factory.py` (nunca Write/Edit)")
-
     top = toplevel(path.parent)
+    for home in state_roots(top):
+        if path.parent == home and path.name in STATE_FILES or any(home / n in (path, *path.parents) for n in STATE_DIRS):
+            deny("estado da Factory so muda via `python3 factory/factory.py` (nunca Write/Edit)")
     if top is None:
         return
-    m = re.fullmatch(r"factory/(FF-\d+)", branch_of(top))
+    branch = branch_of(top)
+    in_card_ctx = bool(re.match(r"(?i)^factory/ff-", branch)) or re.search(r"/wt/FF-\d+(/|$)", str(path)) is not None
+    m = re.fullmatch(r"factory/(FF-\d+)", branch)
+
+    if not branch and not in_card_ctx:
+        deny("HEAD solto (detached): faca checkout de uma branch antes de escrever; escopo de card nao pode ser verificado")
+    if not in_card_ctx:
+        rel = os.path.relpath(path, top)
+        if SELF_PROTECT_RE.search(rel.replace(os.sep, "/")):
+            ask(f"{rel} controla hooks, agentes ou o proprio nucleo da Factory; confirme a alteracao")
+        return
     if not m:
-        return  # branch que nao e de card: sem restricao de escopo
-    card_file = home / "cards" / f"{m.group(1)}.json"
-    if not card_file.exists():
-        deny(f"branch {m.group(0)} sem card correspondente em {card_file}")
+        deny(f"branch '{branch or 'HEAD solto'}' parece de card mas nao e exatamente factory/FF-NNN: escopo nao verificavel")
+
+    card_file = next((h / "cards" / f"{m.group(1)}.json" for h in state_roots(top) if (h / "cards" / f"{m.group(1)}.json").exists()), None)
+    if card_file is None:
+        deny(f"branch {m.group(0)} sem card correspondente")
     card = json.loads(card_file.read_text(encoding="utf-8"))
-    if card["column"] != "build":
-        deny(f"{card['id']} esta em '{card['column']}': so se escreve codigo com o card em 'build'")
-    import factory as F  # noqa: E402  (modulo da Factory, resolvido via _common)
-    rel = os.path.relpath(path, top)
-    bad = F.scope_violations(card, [rel])
+    column = card.get("column")
+    if column not in ("build", "qa"):
+        deny(f"{card.get('id')} esta em '{column}': so se escreve com o card em 'build' (codigo) ou 'qa' (docs apos o QA)")
+    import factory as F  # modulo da Factory (resolvido por _common)
+    if column == "build":
+        owners = [s for s in card["slices"] if s["owner"] != "docs"]
+    else:
+        owners = [s for s in card["slices"] if s["owner"] == "docs"]
+    view = {"slices": owners}
+    bad = F.scope_violations(view, [os.path.relpath(path, top)])
     if bad:
-        allowed = ", ".join(p for s in card["slices"] for p in s["paths"]) or "(nenhuma fatia)"
-        deny(f"{bad[0]}. Fatias de {card['id']}: {allowed}")
+        allowed = ", ".join(p for s in owners for p in s["paths"]) or "(nenhuma fatia permitida nesta coluna)"
+        deny(f"{bad[0]}. Fatias permitidas com {card['id']} em '{column}': {allowed}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # falha FECHADA
+        print(f"[Find Factory] BLOQUEADO: erro interno do guard ({type(e).__name__}: {e}); falha fechada", file=sys.stderr)
+        sys.exit(2)
     sys.exit(0)

@@ -2,6 +2,7 @@
 """SessionStart: devolve ao modelo o estado do quadro, gates pendentes e integridade da trilha.
 Assim uma sessao retomada sabe onde parou, sem depender de memoria da conversa."""
 import json
+import shutil
 import sys
 
 from _common import read_input
@@ -22,6 +23,9 @@ def main():
                 lines.append(f"- {c['id']} BLOQUEADO: {c['blocked_reason']}")
             if c.get("attempts"):
                 lines.append(f"- {c['id']} retentativas: {c['attempts']}/{F.MAX_ATTEMPTS}")
+        if F.config()["docs_after_qa"] and not shutil.which("openwiki"):
+            lines.append("- AVISO: docs_after_qa ligado, mas o CLI `openwiki` nao esta no PATH: o agente docs registrara NOT_RUN "
+                         "(instale com `npm install -g openwiki`; veja o README)")
         v = F.verify_trail()
         if not v["ok"]:
             lines.append(f"- ALERTA: trilha adulterada na linha {v['broken_at']} ({v['reason']})")

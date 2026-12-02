@@ -49,11 +49,13 @@ ROLES = {"chief-of-staff", "architect", "frontend", "backend", "integrations",
          "qa", "security", "docs", "builder", "pr-review"}
 # tipos de evidencia que cada papel pode declarar como PASS (FAIL e NOT_RUN sempre valem)
 ROLE_PASS_KINDS = {"qa": {"read", "ci"}, "security": {"read"}, "pr-review": {"read", "ci"},
-                   "integrations": {"observed"}}
+                   "integrations": {"observed"}, "docs": {"read"}}
 # areas que builder nunca escreve (gate furado via workflow/hook/regras de agente)
 FORBIDDEN_WRITE = (".git", ".github", ".claude", "factory", ".mcp.json", "claude.md")
 MAX_WAVE = 5
 MAX_ATTEMPTS = 2
+DEFAULT_CONFIG = {"docs_after_qa": False, "wiki_dir": "openwiki"}
+DOCS_CHECK = "openwiki-update"
 
 SECRET_RE = re.compile(
     r"(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|xox[bap]-[A-Za-z0-9-]{10,}"
@@ -73,6 +75,15 @@ class FactoryError(Exception):
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def config():
+    """factory/config.json (versionado). Sem arquivo: docs_after_qa desligado."""
+    try:
+        data = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    return {**DEFAULT_CONFIG, **{k: v for k, v in data.items() if k in DEFAULT_CONFIG}}
 
 
 @contextlib.contextmanager
@@ -140,9 +151,11 @@ def overlaps(a, b):
     return within(ca, cb) or within(cb, ca)
 
 
-def scope_violations(card, paths):
-    """Caminhos fora das fatias do card, ou em areas sempre proibidas."""
-    allowed = [c for c in (canon(p) for s in card["slices"] for p in s["paths"]) if c]
+def scope_violations(card, paths, owner=None, not_owner=None):
+    """Caminhos fora das fatias do card, ou em areas sempre proibidas.
+    owner/not_owner restringem quais fatias valem (builder: nao-docs; docs: so docs)."""
+    slices = [s for s in card["slices"] if (owner is None or s["owner"] == owner) and (not_owner is None or s["owner"] != not_owner)]
+    allowed = [c for c in (canon(p) for s in slices for p in s["paths"]) if c]
     bad = []
     for p in paths:
         c = canon(p)
@@ -368,8 +381,11 @@ def validate_report(card_id, report):
     if role == "builder":
         need(isinstance(files, list) and files and all(isinstance(x, str) for x in files),
              "builder deve declarar files_changed (lista nao vazia de texto)")
+    elif role == "docs":
+        need(files is None or (isinstance(files, list) and all(isinstance(x, str) for x in files)),
+             "files_changed do docs deve ser lista de texto")
     else:
-        need(files is None, "files_changed so vale para o builder")
+        need(files is None, "files_changed so vale para builder e docs")
 
 
 def ingest(card_id, report, actor=None):
@@ -380,11 +396,18 @@ def ingest(card_id, report, actor=None):
     require_mutable(c)
     role = report["role"]
     actor = actor or role
+    if role == "docs" and config()["docs_after_qa"] and c["column"] != "qa":
+        raise FactoryError("docs atua apos o QA: o card deve estar em 'qa' (docs_after_qa)")
     rows = [make_evidence(ch["check"], ch["status"], ch.get("note", ""), ch.get("ref", ""),
                           ch.get("kind", "read"), role) for ch in report.get("checks", [])]
-    violations = scope_violations(c, report["files_changed"]) if role == "builder" else []
+    files = report.get("files_changed")
+    violations = []
+    if role == "builder":
+        violations = scope_violations(c, files, not_owner="docs")
+    elif role == "docs" and files:
+        violations = scope_violations(c, files, owner="docs")
     if violations:
-        rows.append(make_evidence("escopo-do-builder", "FAIL", "; ".join(violations), "", "read", role))
+        rows.append(make_evidence(f"escopo-do-{role}", "FAIL", "; ".join(violations), "", "read", role))
     # fase 2: tudo valido -> grava
     c["evidence"].extend(rows)
     save(c)
@@ -392,8 +415,8 @@ def ingest(card_id, report, actor=None):
         trail(card_id, actor, "evidence", f"{r['check']}={r['status']}/{r['kind']}")
     for f in report.get("findings", []):
         trail(card_id, actor, "finding", f'[{f.get("severity", "info")}] {f.get("where", "")} {f.get("text", "")}'.strip())
-    if role == "builder" and not violations:
-        trail(card_id, actor, "scope_ok", f"{len(report['files_changed'])} arquivo(s) dentro das fatias")
+    if files and not violations:
+        trail(card_id, actor, "scope_ok", f"{len(files)} arquivo(s) dentro das fatias de {role}")
     return {"recorded": [{"check": r["check"], "status": r["status"]} for r in rows], "scope_violations": violations}
 
 
@@ -482,6 +505,10 @@ def cmd_plan(a):
             if any(within(cp, f) for f in FORBIDDEN_WRITE):
                 raise FactoryError(f"fatia aponta para area proibida: {p}")
         slices.append({"owner": owner, "paths": plist})
+    cfg = config()
+    if cfg["docs_after_qa"] and not any(sl["owner"] == "docs" and any(canon(p) == canon(cfg["wiki_dir"]) for p in sl["paths"])
+                                         for sl in slices):
+        raise FactoryError(f"docs_after_qa: o plano deve incluir a fatia docs:{cfg['wiki_dir']}/ (agente de docs apos o QA)")
     for i, x in enumerate(slices):
         for y in slices[i + 1:]:
             for p in x["paths"]:
@@ -568,6 +595,8 @@ def cmd_move(a):
             raise FactoryError("build exige plano com fatias")
     if dst == "review" and not c["evidence"]:
         raise FactoryError("review exige evidencia registrada (use evidence/ingest)")
+    if dst == "review":
+        docs_gate(c)
     if dst == "done":
         if c["gates"]["merge"] != "approved" or c["gates"]["release"] != "approved":
             raise FactoryError("done exige gates merge e release aprovados")
@@ -582,12 +611,24 @@ def cmd_move(a):
     print(dst)
 
 
+def docs_gate(c):
+    """docs_after_qa: o agente de docs (OpenWiki) atua DEPOIS do QA e antes da revisao."""
+    if not config()["docs_after_qa"]:
+        return
+    mine = [e for e in c["evidence"] if e["by"] == "docs" and check_key(e["check"]) == check_key(DOCS_CHECK)]
+    if not mine:
+        raise FactoryError(f"review exige a atualizacao de docs apos o QA: o agente docs deve registrar o check '{DOCS_CHECK}'")
+    qa_ts = max([e["ts"] for e in c["evidence"] if e["by"] in ("qa", "security")] or [""])
+    if mine[-1]["ts"] < qa_ts:
+        raise FactoryError("o QA/Security rodou depois do agente de docs: rode o docs de novo antes de ir para review")
+
+
 def compute_wave():
     chosen, used = [], []
     for c in all_cards():
         if c["column"] != "ready" or c["gates"]["implementation"] != "approved":
             continue
-        paths = [p for s in c["slices"] for p in s["paths"]]
+        paths = [p for s in c["slices"] if s["owner"] != "docs" for p in s["paths"]]
         if not paths or any(overlaps(p, u) for p in paths for u in used):
             continue
         chosen.append({"id": c["id"], "title": c["title"], "slices": c["slices"]})

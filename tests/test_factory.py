@@ -13,6 +13,7 @@ class Base(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         F.CARDS, F.SPECS = self.tmp / "cards", self.tmp / "specs"
         F.REPORTS, F.TRAIL = self.tmp / "reports", self.tmp / "trail.jsonl"
+        F.ROOT, F.LOCK, F.DISPATCH = self.tmp, self.tmp / ".lock", self.tmp / "dispatch.jsonl"
 
     def run_cli(self, *args):
         return F.main(list(args))
@@ -104,9 +105,11 @@ class TestEvidenceAndFlow(Base):
 
     def test_full_cycle_accepted_with_caveats(self):
         cid = self.ready_approved(("frontend:src/ui/", "backend:src/api/"))
-        for col in ("build", "qa", "review"):
+        for col in ("build", "qa"):
             self.run_cli("move", cid, col)
+        self.assertEqual(self.run_cli("move", cid, "review"), 1)  # sem evidencia
         self.run_cli("evidence", cid, "--check", "product-tests", "--status", "NOT_RUN")
+        self.run_cli("move", cid, "review")
         self.assertEqual(self.run_cli("move", cid, "done"), 1)  # gates faltando
         for g in ("merge", "release"):
             self.run_cli("gate", cid, g, "suspend")

@@ -10,7 +10,7 @@ Pedido → Triagem → Plano → Construção ∥ → QA · Security → Docs (O
 
 ---
 
-## Ato 1 — O cenário atual
+## O cenário atual
 
 Hoje, quando você pede uma mudança a um assistente de IA, ele escreve o código, diz que testou e abre o PR. **A palavra do assistente é a única evidência** — ninguém sabe o que foi de fato executado, o que ficou sem verificar, nem se ele mexeu onde não devia.
 
@@ -21,7 +21,7 @@ flowchart LR
 
 > **A limitação:** sem gates, sem escopo e sem prova, um PR "verde" pode esconder tudo o que ninguém conferiu.
 
-## Ato 2 — O que muda
+## O que muda
 
 A fábrica é uma **evolução** desse mesmo caminho, não uma reconstrução. O pedido continua sendo seu, e a decisão de mesclar continua sendo humana. Mudam as quatro etapas do meio: quem organiza, quem constrói, o que conta como prova e o que chega ao PR.
 
@@ -47,7 +47,7 @@ O ciclo, por papel (10 agentes em `.claude/agents/`):
 
 Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, sem pisar nos arquivos do outro. Se o QA reprova, o card volta ao builder — no máximo duas vezes; depois, pergunta a você.
 
-## Ato 3 — O resultado
+## O resultado
 
 - **Cada afirmação tem lastro.** "Lido no código" e "executado em CI" são coisas diferentes e aparecem diferentes. O que não foi executado chega ao PR como `NOT_RUN`, não escondido.
 - **Você decide só o que é seu:** o que entra em obra, o que vira acompanhamento e o que é publicado. O resto é autônomo.

@@ -102,6 +102,9 @@ def check_wiki(root="."):
             problems.append(f"{f.relative_to(root)}: JSON invalido ({type(e).__name__})")
     pages = [p for p in base.rglob("*.md")]
     for p in pages:
+        # index.md de subpasta e listagem gerada pelo OpenWiki (sem frontmatter por desenho); paginas de conteudo exigem.
+        if p.name == "index.md" and p.parent != base:
+            continue
         head = p.read_text(encoding="utf-8", errors="replace")[:4]
         if not head.startswith("---"):
             problems.append(f"{p.relative_to(root)}: sem frontmatter")

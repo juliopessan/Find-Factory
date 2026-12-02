@@ -103,6 +103,13 @@ class TestWiki(unittest.TestCase):
         for frag in ("sem frontmatter", "JSON invalido", ".page-manifest.json ausente", ".run.json versionado"):
             self.assertIn(frag, probs)
 
+    def test_wiki_check_ignores_generated_subdir_index_but_not_content_pages(self):
+        w = self.wiki({"openwiki/a.md": "---\nx: 1\n---\n# a", "openwiki/.page-manifest.json": "{}",
+                       "openwiki/factory/index.md": "# Arquivos\n\n- [x](x.md)", "openwiki/factory/x.md": "---\nx: 1\n---\n# x"})
+        self.assertTrue(C.check_wiki(w)["ok"], C.check_wiki(w))
+        bad = self.wiki({"openwiki/.page-manifest.json": "{}", "openwiki/factory/index.md": "# Arquivos", "openwiki/factory/x.md": "sem fm"})
+        self.assertEqual(C.check_wiki(bad)["problems"], ["openwiki/factory/x.md: sem frontmatter"])
+
     def test_wiki_drift(self):
         w = self.wiki({"openwiki/.last-update.json": json.dumps({"gitHead": "aaa111"})})
         self.assertTrue(C.wiki_drift(w, "bbb222", ["src/api/orders.py"])["stale"])

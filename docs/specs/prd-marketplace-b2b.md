@@ -163,6 +163,8 @@ Verbos do indicador de progresso (`spinnerVerbs` em `.claude/settings.json`, mod
 | Deploy | Vercel MCP só se a loja for para a Vercel (origem indica infra própria) | integrations | Opcional |
 | SSO (Enterprise) | Microsoft Learn MCP (Azure AD/OIDC) | security | Opcional |
 | Mensagens | TalkJS por SDK | — | Sem MCP |
+| GitHub | **CLI `gh`, sem MCP.** GitHub MCP só se faltar algo, em modo somente leitura e com toolsets mínimos | integrations (escrita); qa, pr-review (leitura) | Não necessário hoje |
+| Azure DevOps | **CLI `az boards`, sem MCP.** Azure DevOps MCP só se faltar algo, com domínio `work-items` e sem escrita em repos/pipelines | integrations | Não necessário hoje |
 
 **Regras de MCP e automação de navegador**
 1. Cada MCP entra no `.mcp.json` e na allowlist do `bash_guard` **por papel**.
@@ -172,6 +174,7 @@ Verbos do indicador de progresso (`spinnerVerbs` em `.claude/settings.json`, mod
 5. Ciclo: exploração → achado → teste Playwright determinístico → CI → evidência `ci`.
 6. Prazos (72 h, 7 dias) só com relógio simulado (`page.clock`); agente não espera prazo real.
 7. Navegador do agente sem sessão pessoal logada; contas de teste.
+8. GitHub e Azure DevOps ficam na CLI: o `bash_guard` inspeciona cada comando e barra merge, approve e force-push. Ferramenta MCP não passa pelo `bash_guard`; se um dia entrar, vai somente leitura, com toolsets mínimos, só no papel que precisa e com `permissions.deny` explícito para merge, review, push de arquivos e escrita de workflow.
 
 ## 9. Métricas de sucesso
 - **Produto:** tempo autocadastro → loja ativa; RFPs abertas/decididas; aceite em 72 h; contestações por mil pedidos; NFS-e sem retry.

@@ -77,7 +77,7 @@ Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, s
 | Git | 2.31+ | worktrees por card |
 | [GitHub CLI](https://cli.github.com) (`gh`) | atual | issues e PRs em rascunho |
 | Node.js + npm | **22.22+** | *opcional:* OpenWiki (sem ele, o docs registra `NOT_RUN`) |
-| macOS, Linux ou WSL | — | a fábrica usa `fcntl` (lock de arquivo); Windows nativo não é suportado |
+| macOS, Linux, WSL ou Windows (experimental) | — | lock por `fcntl` ou `msvcrt`; Windows nativo exige Git Bash e `python3` no PATH. Time Mac + Windows: [`docs/specs/team-setup.md`](docs/specs/team-setup.md) (inclui o roteiro de aceitação) |
 
 ### 1. Baixe o repositório
 

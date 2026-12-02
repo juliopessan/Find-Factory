@@ -31,6 +31,15 @@ def fwd(p):
     """Caminho com `/`: as comparacoes abaixo usam posixpath, que nao entende `\\` (Windows) e deixaria o guard abrir."""
     return str(p).replace("\\", "/")
 
+
+_DRIVE = re.compile(r"^[A-Za-z]:/")
+
+
+def pjoin(base, p):
+    """posixpath.join que entende caminho absoluto do Windows (`C:/x`): sem isso `cd C:/x` vira `<cwd>/C:/x`."""
+    p = fwd(p)
+    return posixpath.normpath(p if _DRIVE.match(p) else posixpath.join(fwd(base), p))
+
 PROTECTED_BRANCHES = {"main", "master"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 WRAPPERS = {"env", "command", "builtin", "sudo", "doas", "nohup", "time", "exec", "nice", "ionice",
@@ -132,7 +141,7 @@ def resolve_prefix(tok, ctx):
     m = re.search(r"[*?\[{$`]", t)
     static = t[:m.start()] if m else t
     base = fwd(ctx.cwd or PROJECT)
-    p = posixpath.normpath(posixpath.join(base, static)) if static else base
+    p = pjoin(base, static) if static else base
     return p, m is not None
 
 
@@ -202,8 +211,7 @@ def parse_git(argv, ctx):
         deny("subcomando git dinamico ($VAR/substituicao): nao e possivel verificar")
     repo = ctx.cwd
     if c_dir is not None:
-        repo = None if dynamic(c_dir) else Path(posixpath.normpath(
-            posixpath.join(fwd(ctx.cwd or PROJECT), os.path.expanduser(c_dir))))
+        repo = None if dynamic(c_dir) else Path(pjoin(ctx.cwd or PROJECT, os.path.expanduser(c_dir)))
     return sub, argv[i + 1:], repo
 
 
@@ -525,8 +533,7 @@ def main_check(segs, ctx):
         argv = seg["argv"]
         if argv and posixpath.basename(argv[0]) in ("cd", "pushd"):
             tgt = argv[1] if len(argv) > 1 else os.path.expanduser("~")
-            ctx.cwd = None if (dynamic(tgt) or tgt == "-") else Path(
-                posixpath.normpath(posixpath.join(fwd(ctx.cwd or PROJECT), os.path.expanduser(tgt))))
+            ctx.cwd = None if (dynamic(tgt) or tgt == "-") else Path(pjoin(ctx.cwd or PROJECT, os.path.expanduser(tgt)))
             continue
         analyze_argv(argv, ctx, seg)
 
@@ -581,7 +588,7 @@ def strict_check(segs, ctx, text):
             strict_fail("leitura de arquivo sensivel (.env, chaves, credenciais)", role)
         if name == "cd":
             if args and not dynamic(args[0]):
-                ctx.cwd = Path(posixpath.normpath(posixpath.join(fwd(ctx.cwd or PROJECT), args[0])))
+                ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
             continue
         if name in READ_CMDS:
             if name == "sed" and not (len(args) >= 3 and args[0] == "-n" and re.fullmatch(r"\d+(,(\d+|\$))?p", args[1])):
@@ -608,7 +615,7 @@ def strict_check(segs, ctx, text):
                 else:
                     clean.append(a)
             sub = [a for a in clean if not a.startswith("-")]
-            real = posixpath.normpath(posixpath.join(fwd(ctx.cwd or PROJECT), sub[0])) if sub else ""
+            real = pjoin(ctx.cwd or PROJECT, sub[0]) if sub else ""
             if not (real.endswith("/factory/factory.py") and len(sub) >= 2 and sub[1] in FACTORY_READ_SUBS):
                 strict_fail("python so para `python3 factory/factory.py <show|board|stats|verify-trail|scope-check>`", role)
         else:

@@ -70,3 +70,15 @@ class TestTeamSetup(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BashGuardWindowsPaths(unittest.TestCase):
+    def test_pjoin_understands_drive_letters(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("bg_paths", ROOT / ".claude" / "hooks" / "bash_guard.py")
+        bg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bg)
+        self.assertEqual(bg.pjoin("C:\\a\\b", "C:/x/y"), "C:/x/y")  # absoluto do Windows nao vira relativo
+        self.assertEqual(bg.pjoin("C:\\a\\b", "..\\c"), "C:/a/c")
+        self.assertEqual(bg.pjoin("/r", "x"), "/r/x")
+        self.assertEqual(bg.pjoin("/r", "/abs"), "/abs")

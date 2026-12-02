@@ -70,6 +70,7 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 
 | Gargalo da esteira hoje | Como a fábrica resolve | Ferramenta |
 |---|---|---|
+| Credencial compartilhada ou com poder demais | Token pessoal, mínimo e fora do repositório; só o Integrations fala com GitHub e Azure DevOps | `gh` · `az boards` · `bash_guard` |
 | Pedido chega vago; ninguém sabe quando está "pronto" | Todo pedido nasce de uma **SPEC padrão** e de um template com critério observável; pedido vago vai para `blocked` | [PRD padrão](docs/specs/prd-marketplace-b2b.md) · [template de feature](docs/specs/templates/feature.md) · Chief of Staff |
 | Uma mudança por vez, conflitos de merge | Fatias disjuntas, até 5 cards por onda, cada um no seu `git worktree` | Architect · `wt.sh` · `scope_guard` |
 | "Testei aqui" sem prova | Evidência tipada: só CI observado vira `PASS`; o resto é `NOT_RUN` | GitHub Actions (`ci`, `post-merge`) · `factory.py` |
@@ -97,6 +98,7 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 | Python | 3.13 (testado); 3.9+ esperado, não verificado | CLI, hooks e MCP da fábrica (só biblioteca padrão) |
 | Git | 2.31+ | worktrees por card |
 | [GitHub CLI](https://cli.github.com) (`gh`) | atual | issues e PRs em rascunho |
+| [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (`az`) + extensão `azure-devops` | atual | *opcional:* work items no Azure Boards |
 | Node.js + npm | **22.22+** | *opcional:* OpenWiki (sem ele, o docs registra `NOT_RUN`) |
 | macOS, Linux ou WSL | — | a fábrica usa `fcntl` (lock de arquivo); Windows nativo não é suportado |
 
@@ -115,12 +117,59 @@ python3 -m unittest discover -s tests
 ```
 Esperado: `OK` ao final (148 testes; 1 é pulado se o OpenWiki não estiver instalado). Se algo falhar, **pare aqui**: as travas de segurança dependem desses testes.
 
-### 3. Entre no GitHub com o `gh`
+### 3. Tokens do GitHub e do Azure DevOps (cada dev, na própria máquina)
+
+Só o papel **Integrations** fala com fora: abre issue / work item e PR **em rascunho**. Por isso cada dev precisa de **duas credenciais pessoais, com o mínimo de permissão** — e nenhuma delas entra no repositório.
+
+**GitHub** (obrigatório para PR e para ler o CI)
+
+Prefira o login interativo: o `gh` guarda o token no cofre do sistema (Keychain no Mac, Gerenciador de Credenciais no Windows).
 
 ```bash
 gh auth login
+```
+
+```bash
 gh auth status
 ```
+
+Se a empresa exigir token, use um **fine-grained PAT** só para este repositório, com validade de até 90 dias:
+
+| Permissão | Nível | Para quê |
+|---|---|---|
+| Contents | Read and write | push das branches `factory/*` (a `main` é barrada pelo hook e pela proteção de branch) |
+| Pull requests | Read and write | abrir PR em rascunho e comentar |
+| Issues | Read and write | issue do card |
+| Actions · Commit statuses | Read | ler o CI e registrar a evidência `ci` |
+| Metadata | Read | obrigatório |
+| **Administration · Workflows · Secrets** | **não dar** | a fábrica não muda proteção, workflow nem segredo |
+
+```bash
+gh auth login --with-token < caminho/do/arquivo-com-o-token
+```
+
+**Azure DevOps** (só se o time usa Boards)
+
+```bash
+az extension add --name azure-devops
+```
+
+```bash
+az login
+```
+
+```bash
+az devops configure --defaults organization=https://dev.azure.com/SUA_ORG project=SEU_PROJETO
+```
+
+`az login` (conta Entra ID) é o caminho preferido. Se precisar de PAT, crie com **um único escopo: Work Items (Read & write)** — nada de Code, Build ou Release; a fábrica só usa `az boards work-item create|show` e o hook bloqueia o resto. Informe o PAT pela variável `AZURE_DEVOPS_EXT_PAT` no perfil do seu shell (ou rode `az devops login` e cole quando ele pedir), nunca em arquivo do projeto.
+
+**Regras para o time**
+- Token é **pessoal e intransferível**: cada dev usa o seu; a trilha mostra quem fez.
+- **Nunca** em `.env` versionado, `settings.json`, `.mcp.json`, card ou chat com o agente. Pedido com segredo vai para `blocked` (invariante 7).
+- A proteção da `main` é configurada por um admin com a conta dele, não com o token do time.
+- Vazou? Revogue na hora (GitHub → Settings → Developer settings; Azure DevOps → User settings → Personal access tokens) e gere outro.
+- Sessão do Claude Code na nuvem: a credencial fica no ambiente da sessão, não no repositório.
 
 ### 4. Instale o OpenWiki (agente de docs após o QA)
 

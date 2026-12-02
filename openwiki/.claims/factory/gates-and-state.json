@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:c6f25da7b6d250a9845f8694d5aca675aa7ca82efce67a165f1a7cad37960fca",
+  "claims": [
+    {
+      "id": "claim_6297a7605997438e8caa6792523dc358",
+      "statement": "As colunas do quadro são backlog, ready, build, qa, review, blocked e done.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L39-L39",
+          "version": "repo-lines-v1:sha256:237caf04e025279bc6501f29d26ebe2548272deb38e80c5594585b166229e9ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM3Y2FmMDRlMDI1Mjc5YmM2NTAxZjI5ZDI2ZWJlMjU0ODI3MmRlYjM4ZTgwYzU1OTQ1ODViMTY2MjI5ZTlhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM3Y2FmMDRlMDI1Mjc5YmM2NTAxZjI5ZDI2ZWJlMjU0ODI3MmRlYjM4ZTgwYzU1OTQ1ODViMTY2MjI5ZTlhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmU0OTA5ZmFkZGIyNjEwMTBmYmMwYWE3YTVjYzM1Y2I5OTRkMWI3YWZkNDIyZDA4YWNlMjczMDZhZmViZDViOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTE2MTUxYjBkMDBlNTExMjk0ZGJjMmNhNDUxMGMwODRhOGQxZTIzNDExZTQ0NjBjZjNjYTBjZjNjMThkNzMyYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b62cfebeaa2c4e5e97db881588cb4d87",
+      "statement": "Existem três gates (implementation, merge, release), cada um restrito a colunas específicas.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L40-L42",
+          "version": "repo-lines-v1:sha256:a16151b0d00e511294dbc2ca4510c084a8d1e23411e4460cf3ca0cf3c18d732a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjRiM2U1ZmNjNzliMWQ0MmM5OTc3YWVjYTQ2NGRlZDA5Zjg0ODM0NWQzNDhiOTc0NGM2ZTQ5Yzg2MGMzNTEwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTliYTQ1OTI2ZTQ1NjBmNDBiMjBmZmNhODJhZTJmNzlmZGE0YWIzYjU4N2FhYjIzNjRiY2ZkODJmOTQ5NGNkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzNiMjBhYmZmMTFiODBlOWFmYjhkMTAxNjBhNzJlNDQzNjAyYTJkODBhMmE1YmU4Mzc0NWM4NTg0NThkMzBiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdhNGJkOTI2NmFiMDQ3ZGJiZTZiZGY3ZWVmYzViMmRkMDgxZjE2OThhZjk4YzczZmFiMjQ1MDNiY2Q0NjAyNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f33e89e4b024c72bef7090bdbeba857",
+      "statement": "cmd_move só permite ready→build, build→qa, qa→review e review→done.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L583-L611",
+          "version": "repo-lines-v1:sha256:4b2ea7c6745c3c6d96bb23b525afb6cfd3af3d4cf531b9da00251263e90a2254:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjQ3NDMzZDVkNWM4NTQ2OWY1ZDYzMjcxM2UxYjM1ZjAzYTg1ZjJiZjVlMzU1YjE2N2ExN2RlNDY4MGYxZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwZThmNTAzZGFiZmQyYjRmZTNhNDEzNjhkOGYxMjRiNmUxNTBmNGUwMjI5MjVlZWRhZWNhNGE1NDczODAwNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljM2EzMWFjMTg1OGY2OThiM2UyMzkyZjVhNjcwNDJmNzE0Yzk3ZWY2OTliZTkzMGM2ZjFiYzc0ZjM1MDljZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyMGFmYTRkNzg0NjQzNmQ4OThiNjg0ZjYyZWM0NDcxMDlhOThjM2FiOGFkMzQ4Yjk5MTI3ZTVhNGUzNTI0ZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea24c748ffa84d6fa3b634c041abdb84",
+      "statement": "Decidir um gate exige humano identificado; nome parecido com um papel é recusado e FACTORY_HUMANS vira allowlist.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L110-L119",
+          "version": "repo-lines-v1:sha256:c8f67581000aee6c53038150380980fc9c81590d0eee80393cdf151dc30922ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZTA2ODQ1ZDc3Y2MyOGFmMTVlNGNjZDgxODc2ZDczOGM2N2Q0ODU3YTdmNDI1MmYwMmJkNWU5ODc2MDZhMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMWNmODc1NTBlNjgyMDgyOWRlNjEyYTUwYzE1NDg0MzZjYThmMjY0ZWQ4YzhkNGQ3YmFlZDNhNmRiMDYxYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlZDlkNDA2NTJhOTQ1MWRkMGE2MzQ2YzJhNGZiYTliZjVkYjA0OWE0MzcwNTE4ZjhmYTU4MjFhODg5MjI1M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxMjljN2QzZjQ4Njg3MGQ5YjViNjJkY2QzNzlmNjk3NGEzN2E1ZjliZDMzM2FhNDBjMDRhMDBkNmFkZTM2NmMifQ"
+        },
+        {
+          "resource": "repo://factory/factory.py#L464-L486",
+          "version": "repo-lines-v1:sha256:a395e649fa8d5a28db71d256f660ae8ad42d55655724708c08c0d11b9b18a556:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0ZWNlNDQ5ZTAzMzg0MmFjYzEwZTk5OTQ1NWFhYWRlZDRiMDJkNWNmM2QyNjQ1ODc5Yzc5NjIyOWVlYmRiNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlOTcxMmZkN2RhMjg5Yjk5YWI0NWQ3MjIxMTdmODMzMWJmMzcwMmY5ZWUxMmFlYjk0MmYyNTBlNWUyZWMzNzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2ZjNhYzlmNmFlMDA3NmNkZTM5Njg2MDExNDdiY2YwMTA1ZjBjMzNjNzZhOTIyNzRlMGRiZTMyYTEwNGEwMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyNzBhODAxNDYxZmVmMmI1ZDYxZjBiMTk1NWEzMTNmODJjNDYwYTk5ZWM0ZWZkOGFjYWIwNjc1MzdiZTg3NzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c5c902d446a455a8167ed2f78226cdc",
+      "statement": "cmd_rework devolve qa/review para build no máximo MAX_ATTEMPTS vezes e depois bloqueia.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L552-L563",
+          "version": "repo-lines-v1:sha256:099eab3a0ed0234092a8cfd3f9ab5cc29e6fd1de6458c728d7ee1a21a863c469:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwZThjMGFhMTViNjdmYWIyNGFjMTAzOTM4N2RjMGFjYWMyNjlkYzU1ZTJkNTgyYTY4Y2MxYWJhNWNkYzA4M2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjYzdmYzJiMjg3MjdkMGRlODg5OTFjOWU4N2NjZDgzYWRjOWJlYTkwNTg2MjliYTIwZDU5MzBlY2JmOTU4MDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhYmZkODI4MjdlZGEzMGYyNzcyZGJhZTcwMWY3YzE5MGM2YjY0YzU5MjI4OGI4M2U0NWY4NTQzZWU5OGUyOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4NzM5MWIxYWM3NDg4MzQwNmNiMGEyYmFjMTJiZWNiNzdkMzhjZmJjNDIxNGQ2MGE2YTgwNzBlNmJkN2M3ODIifQ"
+        },
+        {
+          "resource": "repo://factory/factory.py#L56-L56",
+          "version": "repo-lines-v1:sha256:2717b90fa58b8b75d6440435c29a886f0a99010b08b4b98b495f98dac529a83b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjcxN2I5MGZhNThiOGI3NWQ2NDQwNDM1YzI5YTg4NmYwYTk5MDEwYjA4YjRiOThiNDk1Zjk4ZGFjNTI5YTgzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjcxN2I5MGZhNThiOGI3NWQ2NDQwNDM1YzI5YTg4NmYwYTk5MDEwYjA4YjRiOThiNDk1Zjk4ZGFjNTI5YTgzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQxYTFlM2Y5MmFiNmZkY2FjMDgxYzBkYTVkMWYxY2E3ZWRhODIxMWQ0Mjk0M2M2ZjI3ODBjOGEyNzlhYTEwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTMzNWJmNDRjYzMzNTcwYmJlNjZmMjQ4OGJlNWQ1MDVjYWQ3MzJjMDk0ODRhMzc1ZjlkOTk2NmExNDc5ZTZmNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7cfcedb01e0847abbe6b67ca2fe94779",
+      "statement": "Com docs_after_qa, review exige openwiki-update do papel docs mais novo que o último QA/Security.",
+      "evidence": [
+        {
+          "resource": "repo://factory/factory.py#L614-L623",
+          "version": "repo-lines-v1:sha256:559cf6d54313cd3ff36bc3fd8e13e1a09645530f09dd23ceafdf35b3b92351ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MmFjODU4MTMyZjI0NjE3MjE4NDU2ZjdlOWIwMzA3YzdlMzhhYjNlYTVlZDc4NGM2ZTQ0MTQ5ZTM3NmUxNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTUyMjcyOTIyMDM3YjJlYmE4ZDg4MTRiY2U4YWY5M2U1N2I4OTYwMWExMzYwYTc5Y2E1YzU3OTBhMWJlYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMDEyYTg3YjE3YjFmOWQ2MjI2MmQ5Y2FiMWVjODZjYWFlZjJlOGY4ZjhjNTRjM2JhYWY5NDA0Y2Y0YWJiYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhMTI2MzQwNDQ5NWM4N2IxODYwOTI0NjcxMDA5MDA3ODk0MmNiMWNiMTRmMTE1MGJhYTlmMzI0OGM3NTJkMTkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:38:44.761Z"
+  }
+}

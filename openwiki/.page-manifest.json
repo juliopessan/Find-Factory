@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "/openwiki/factory/evidence-and-trail.md": {
+      "pageVersion": "sha256:85196e39cecf66729f2133b54a90013336f70dfa480fe3f54b29fe4226952980",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7",
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf"
+    },
+    "/openwiki/factory/gates-and-state.md": {
+      "pageVersion": "sha256:c6f25da7b6d250a9845f8694d5aca675aa7ca82efce67a165f1a7cad37960fca",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7",
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf"
+    },
+    "/openwiki/factory/hooks-and-guards.md": {
+      "pageVersion": "sha256:12a763b8d49dc19dc746da4cabdbd8ce678389ee2e10b19a0e79ade7ce0f37e2",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7",
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf"
+    },
+    "/openwiki/product/orders-api.md": {
+      "pageVersion": "sha256:d3a54f7c8569cabc44edbe4922845bba4b283b1ae02b422516f39a65953288af",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7",
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf"
+    },
+    "/openwiki/quickstart.md": {
+      "pageVersion": "sha256:5d675e14630ce3b14faf3ec3645ef0177d874f5ef1799cb7635ed3c2a57efc67",
+      "completedBy": "claude-code",
+      "completedRunId": "b08e1649-2b9b-4dd2-88f7-d82262d53cf7",
+      "gitHead": "981cc968c701dc44e4ae53c8e0d5e78009b54e99",
+      "sourceFingerprint": "sha256:aa6d99df94fa8b79f0dd3ba3e745934df104c7302c9c484a94f7732194bc2fcf"
+    }
+  }
+}

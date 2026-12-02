@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:12a763b8d49dc19dc746da4cabdbd8ce678389ee2e10b19a0e79ade7ce0f37e2",
+  "claims": [
+    {
+      "id": "claim_add7a15f79bc4f4b8ac3a3e634ec45c4",
+      "statement": "O bash_guard analisa por tokens (shlex) em dois modos (principal e estrito) e falha fechado.",
+      "evidence": [
+        {
+          "resource": "repo://.claude/hooks/bash_guard.py#L2-L17",
+          "version": "repo-lines-v1:sha256:8695e2f398af040e9d11d040c8a92da7f2a5759d591e959bd25497427d783a2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ODk4ZGYwMzUzM2RiMGVlZGRkNmEzNjEyMzk2MDZlMjIyNDEzNTcxODAxM2U2N2UwMWUwNDg1OTEyZDQ2MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoxLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2ODJjYmRiNGM4YjA3NTE4YmY0ODZjNTg5OTBmYzM5MTc4M2FhMjBhOTE2YmZiMjdhZDIxMWViMWQ1YzM2NDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMGZmMDU5NDI2ODdhOTI2NWNkZjE3MjBjNDQwYzk1NzI1ZGRmM2I2NzYyY2FmNDZhY2Y3NDA1YjUwMjk3ZjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2fe15ebac2f74367a602f8eae2fa74ec",
+      "statement": "O modo estrito vale quando o payload traz agent_id (subagente) ou FACTORY_BASH_MODE=strict.",
+      "evidence": [
+        {
+          "resource": "repo://.claude/hooks/bash_guard.py#L696-L698",
+          "version": "repo-lines-v1:sha256:247c282b243ec552b5db69a496f2d156fa1ace24d9c314d35d9e9a4e01c33116:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWVjZGVjN2ZlZTc5ZGIxMjc1NzQ0YTAyNzFjMzFiODNkNmJmOThlNTU3NjU0YzJlMWRiMDhhNWM0MzgwMzFhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU4MGQ0ZGZmYzJhMGU0NjQ3NzRmNTQwZmVjOWJmNGVmYTBlZjZmMmUxNjE5MjZjNzdkMGQ3OWMxNDYxMjNlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmUzMmZhZWZhYTJjYjY0OTU3ZDU0ZjM5OWFmNzQ1YjRlODI3YzJmODRlNDRkZGUzN2I5NGFiYTdmYjg0ZDBmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGMwZGMxNzJlMWI1MWRjNWY5NTMyNjNiY2RkYTE5OWY1NDc1ZDNiZjViZjkxMGQwYWNhMjcxMmExYjVjNzA2ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ef0a0d07f2649fbad80e07638cd0b82",
+      "statement": "check_push recusa force-push, deleção, mirror, flags combinadas, refspec com + ou glob e push para main/master.",
+      "evidence": [
+        {
+          "resource": "repo://.claude/hooks/bash_guard.py#L205-L237",
+          "version": "repo-lines-v1:sha256:7d08d6f824da62bf07816f21fb4bc5158f2ec89e7bb8b6a6293c6008bc4fb0d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0NzQ0ODZlNzQ1NGQxZjQ3MWZmNjk1MTZlN2QwNGQ0YjBjNzIxZTA0NWVlNGQ5ZDZkN2E3OTc5YmE0ZGEyMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYzI0ZDFmYzIxOTdkYzFmMjEwNjU4OGNkNDUzOTRjZjM4NmQ2ZjA3YmU5NmU4N2VkOTlkZDYwYzI5MjFiY2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlZTc0MWM3OGU2NjBhMWZkY2JjZWYwNzkyMjQ0YTZlYWIyYzQzNjU4ZjJiMjQxMGM0YjZlMGRkOWQwN2M4MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0Y2FkMzdlN2FmNGZlOWYxNDQ4MGZkMGM0ZGNkMGYxNDAxNjEwZGU4NTM0ZjVkMzgxMjM3ZjI1MzUxOTQ3MzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9ff4cb511804c6eb9fa24279f04fa24",
+      "statement": "O scope_guard bloqueia escrita no estado da Factory e limita a escrita às fatias do card conforme a coluna (build: código; qa: docs).",
+      "evidence": [
+        {
+          "resource": "repo://.claude/hooks/scope_guard.py#L102-L114",
+          "version": "repo-lines-v1:sha256:b0422f6a1ae2a4af39a70e482fa168bc50ae3093a22c97739c49bf4b39d07272:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxYThhYjhiNDQ5NjlhMzExZmM1NWEzYWFkYzc1YTYzNjNlYWFkMmEwMGUzMDY1NjgzM2NjN2UxNGFlMGM5ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMDYzMjYwMGZjMGE3MTU4MWVlZWI1MzQxNDcyOTIzNmUxNDQzYWRmZWZkMmM1Zjc0MWQ4MzIxZDIyYTI4NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViM2YyNGJjMzc3NjJlOWIxZDBjY2RlNzgyODUzNGI5MjEwM2Y0NDgyMDA2NGIxNDExOGJmMTRjMjQ3Y2UyMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://.claude/hooks/scope_guard.py#L2-L13",
+          "version": "repo-lines-v1:sha256:b1e1d5712994f6ef155de341df624b4a40c3e4b9a6d27cfa786910b69ed66393:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ODk0Yzk5NjdhOGNmM2Q2NjZlNTRjZjhlOWQ3NDkyMzAzMmUzNjUwZmMxOGMzNmI3N2JmODhkMzJiMWYxZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoxLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2ODJjYmRiNGM4YjA3NTE4YmY0ODZjNTg5OTBmYzM5MTc4M2FhMjBhOTE2YmZiMjdhZDIxMWViMWQ1YzM2NDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlODA1MzM0OGJmMDFlNWNjZjAwODhjMGI5NWYyMTEzNTc4NGM3MTU2ZGFiMzFlNzE1OTFhNDY4NmRjOGM4MzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b30e2aff2403416c9e7157f74c60beac",
+      "statement": "settings.json marca gate approve/refuse como ask.",
+      "evidence": [
+        {
+          "resource": "repo://.claude/settings.json#L34-L36",
+          "version": "repo-lines-v1:sha256:65597f2c595181f9106d0ac572b6257eefa530ec8fc2252ce1096471ce93d822:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODgxMDQ5MGYxNmRlMDcyNDIwYjg4N2Q1NGQxOGM5ZGYyMjlmNTI3ZmYxMzljZTc0NGYwOWExNGY4YzI2YjVkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyYzljZGE3MGQ5Mjc4ODAzYTZlMjdhZDU3ZWYxMmU1MTQwNjdlODA2MzQ4YzAyMmY2NzI3Njk4YzMxYzY4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWFhMGM5YWYxYzQ3NDRjNjBiMGQwYTIxNjc3NDM5MWNiZWU2MDI4NmMwNmQzYmZjMzYwYzYzZjY5YWE1NmIzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjExMzcwY2JmNTdhYmMwY2I0MGU1NTJhZGY2MzIwZjk2MTIxOWU5ODMyM2U2OGFmYzBiNjk5NzJkZjcwMDA2MyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:38:44.761Z"
+  }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+factory/cards/*.json
+factory/specs/*.md
+factory/reports/*.md
+factory/trail.jsonl

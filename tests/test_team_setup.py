@@ -75,6 +75,8 @@ if __name__ == "__main__":
 class BashGuardWindowsPaths(unittest.TestCase):
     def test_pjoin_understands_drive_letters(self):
         import importlib.util
+        import sys
+        sys.path.insert(0, str(ROOT / ".claude" / "hooks"))
         spec = importlib.util.spec_from_file_location("bg_paths", ROOT / ".claude" / "hooks" / "bash_guard.py")
         bg = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bg)

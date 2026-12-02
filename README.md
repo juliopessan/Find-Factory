@@ -249,7 +249,8 @@ Copie para a raiz do seu repositório: `.claude/`, `.mcp.json`, `factory/`, `doc
 | `gh pr create` falha com GraphQL | GraphQL indisponível em sessões cloud | a fábrica usa a API REST (`gh api`); já é o caminho padrão |
 | `review exige a atualização de docs` | o QA rodou depois do docs (ou o docs não rodou) | rode o agente `docs` de novo |
 | `ERRO: trilha adulterada` | alguém alterou `factory/trail.jsonl` | investigue; a fábrica se recusa a escrever sobre trilha corrompida |
-| Erro de `fcntl` | Windows nativo | use WSL, Linux ou macOS |
+| `sem mecanismo de lock (fcntl/msvcrt)` | Python sem `msvcrt` (não oficial) no Windows | instale o Python oficial (python.org ou Microsoft Store) e rode `python3 factory/doctor.py --text`; ou use WSL |
+| Hook ou MCP não inicia no Windows | `python3` ou `bash` fora do PATH | `python3 factory/doctor.py --text` mostra o que falta e como corrigir ([`team-setup.md`](docs/specs/team-setup.md)) |
 
 ## CI/CD: o que roda depois da aprovação e do merge
 

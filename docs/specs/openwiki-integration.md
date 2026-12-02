@@ -27,6 +27,20 @@ Resultado esperado em `.mcp.json`: servidor `openwiki` com `command: openwiki`, 
 
 Ferramentas MCP expostas (confirmadas por `tools/list`): `openwiki_list_workspaces`, `openwiki_list_wikis`, `openwiki_search`, `openwiki_read`, `openwiki_begin`, `openwiki_submit_plan`, `openwiki_next_page`, `openwiki_inspect_page_claims`, `openwiki_submit_page`, `openwiki_finish`.
 
+## Efeitos colaterais fora de `openwiki/` (achado da execucao ao vivo)
+
+Ao iniciar o ciclo (`openwiki_begin`), o OpenWiki 0.9.0 escreve **fora** da fatia `docs:openwiki/`:
+
+| Arquivo | O que e | Risco | Tratamento |
+|---|---|---|---|
+| `CLAUDE.md` | injeta um bloco `OPENWIKI:START..END` com `@AGENTS.md` | altera instrucoes de agentes | reverter; so entra com decisao humana |
+| `AGENTS.md` | novo arquivo com regras de uso da wiki | instrucoes de agentes | reverter; so entra com decisao humana |
+| `.github/workflows/openwiki-update.yml` | workflow **diario** com `contents: write`, `pull-requests: write` e segredo de provedor; abre PR **nao-rascunho** (`peter-evans/create-pull-request`) cujo `add-paths` inclui o proprio workflow e o `CLAUDE.md` | canal de automacao paralelo fora dos gates; nao faz auto-merge, mas e superficie de escrita | **nunca** versionar sem decisao humana explicita |
+
+Nao encontrei opcao para desligar essa instalacao. Por isso o chief-of-staff confere o escopo **real** (`git status --porcelain` -> `factory.py scope-check <id> --owner docs -`), reverte esses arquivos antes do commit e pergunta ao humano no gate 2. Uma execucao `update` posterior os recria: repita a limpeza.
+
+Dentro de `openwiki/` o finalizador tambem escreve metadados (`.claims/`, `.page-manifest.json`, `.last-update.json`, `index.md` e `product/index.md` gerados) alem das paginas do agente: fazem parte da fatia e sao versionados.
+
 ## Se o OpenWiki nao estiver disponivel
 
 Nao quebra o ciclo e **nao some**: o `docs` registra `openwiki-update = NOT_RUN` ("OpenWiki indisponivel"), o card segue com desfecho `aceito-com-ressalvas`, e o `SessionStart` avisa que o CLI nao esta no PATH.

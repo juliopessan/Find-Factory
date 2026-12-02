@@ -541,7 +541,7 @@ def cmd_ingest(a):
 def cmd_scope_check(a):
     c = load(a.id)
     paths = [l.strip() for l in sys.stdin.read().splitlines() if l.strip()] if a.paths == ["-"] else a.paths
-    bad = scope_violations(c, paths)
+    bad = scope_violations(c, paths, owner=a.owner, not_owner=a.not_owner)
     if bad:
         for b in bad:
             print(f"FORA DO ESCOPO: {b}", file=sys.stderr)
@@ -764,7 +764,7 @@ def build_parser():
     add("evidence", cmd_evidence, idarg, (("--check",), {"required": True}), (("--status",), {"required": True}),
         (("--note",), {}), (("--ref",), {}), (("--kind",), {"default": "read"}))
     add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}))
-    add("scope-check", cmd_scope_check, idarg, (("paths",), {"nargs": "+"}))
+    add("scope-check", cmd_scope_check, idarg, (("--owner",), {}), (("--not-owner",), {}), (("paths",), {"nargs": "+"}))
     add("rework", cmd_rework, idarg, (("--reason",), {"required": True}))
     add("delivery", cmd_delivery, idarg, (("--kind",), {"required": True}), (("--url",), {"required": True}))
     add("move", cmd_move, idarg, (("column",), {}))

@@ -137,6 +137,14 @@ class TestDocsAfterQa(Base):
             ids.append(cid)
         self.assertEqual([c["id"] for c in F.compute_wave()], ids)  # todos tem docs:openwiki/, mas isso nao bloqueia a onda
 
+    def test_scope_check_by_owner_for_real_git_status(self):
+        cid = self.card()
+        # caminhos "reais" de um worktree depois de uma execucao do OpenWiki: wiki + arquivos de setup
+        real = ["openwiki/index.md", "openwiki/.claims/a.json", "AGENTS.md", "CLAUDE.md", ".github/workflows/openwiki-update.yml"]
+        self.assertEqual(self.cli("scope-check", cid, "--owner", "docs", *real[:2]), 0)
+        self.assertEqual(self.cli("scope-check", cid, "--owner", "docs", *real), 1)
+        self.assertEqual(self.cli("scope-check", cid, "--not-owner", "docs", "openwiki/index.md"), 1)  # builder nao escreve na wiki
+
     def test_without_config_the_rule_is_off(self):
         (self.tmp / "config.json").unlink()
         self.assertFalse(F.config()["docs_after_qa"])

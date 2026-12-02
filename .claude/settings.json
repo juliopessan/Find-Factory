@@ -1,4 +1,5 @@
 {
+  "agent": "chief-of-staff",
   "enabledMcpjsonServers": [
     "factory",
     "openwiki"

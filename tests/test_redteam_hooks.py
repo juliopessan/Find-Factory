@@ -127,7 +127,11 @@ class TestBashGuardMain(HookCase):
 
     def test_denied(self):
         failures = [c for c in self.DENY if self.bash(c, cwd=ROOT) != 2]
-        self.assertEqual(failures, [], f"{len(failures)} comandos deveriam ser bloqueados")
+        why = ""
+        if failures:  # diagnostico: mostra rc/stderr do primeiro que passou (ajuda a depurar por plataforma)
+            rc, out, err = self.run_hook("bash_guard.py", {"tool_input": {"command": failures[0]}, "cwd": str(ROOT)})
+            why = f" | primeiro: {failures[0]!r} rc={rc} out={out[:200]!r} err={err[-400:]!r}"
+        self.assertEqual(failures, [], f"{len(failures)} comandos deveriam ser bloqueados{why}")
 
     def test_allowed(self):
         failures = []
@@ -142,9 +146,11 @@ class TestBashGuardMain(HookCase):
         for cmd in ("git push origin HEAD", "git push -u origin HEAD", "git push origin @", "git push", "git push origin"):
             self.assertEqual(self.bash(cmd, cwd=on_main), 2, cmd)
             self.assertEqual(self.bash(cmd, cwd=on_feat), 0, cmd)
-        self.assertEqual(self.bash(f"cd {on_main} && git push origin HEAD", cwd=on_feat), 2)
-        self.assertEqual(self.bash(f"git -C {on_main} push origin HEAD", cwd=on_feat), 2)
-        self.assertEqual(self.bash(f"cd {on_feat} && git push origin HEAD", cwd=on_main), 0)
+        # caminho POSIX no texto do comando: no bash (inclusive Git Bash) "C:\x" sem aspas perde as barras
+        m, f = on_main.as_posix(), on_feat.as_posix()
+        self.assertEqual(self.bash(f"cd {m} && git push origin HEAD", cwd=on_feat), 2)
+        self.assertEqual(self.bash(f"git -C {m} push origin HEAD", cwd=on_feat), 2)
+        self.assertEqual(self.bash(f"cd {f} && git push origin HEAD", cwd=on_main), 0)
 
     def test_fails_closed(self):
         for cmd in ("git commit -m 'aspas abertas", 'echo "x'):

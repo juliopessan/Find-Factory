@@ -26,6 +26,20 @@ from urllib.parse import unquote, urlparse
 
 from _common import PROJECT, STRONG_SECRET_RE, deny, factory_home, read_input
 
+
+def fwd(p):
+    """Caminho com `/`: as comparacoes abaixo usam posixpath, que nao entende `\\` (Windows) e deixaria o guard abrir."""
+    return str(p).replace("\\", "/")
+
+
+_DRIVE = re.compile(r"^[A-Za-z]:/")
+
+
+def pjoin(base, p):
+    """posixpath.join que entende caminho absoluto do Windows (`C:/x`): sem isso `cd C:/x` vira `<cwd>/C:/x`."""
+    p = fwd(p)
+    return posixpath.normpath(p if _DRIVE.match(p) else posixpath.join(fwd(base), p))
+
 PROTECTED_BRANCHES = {"main", "master"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 WRAPPERS = {"env", "command", "builtin", "sudo", "doas", "nohup", "time", "exec", "nice", "ionice",
@@ -60,7 +74,7 @@ ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 def expand(tok, ctx):
     """Expande $VAR/${VAR}/${VAR:-padrao} estaticamente (variaveis atribuidas antes + $PWD). O que sobrar vira 'dinamico'."""
     env = dict(ctx.vars)
-    env.setdefault("PWD", str(ctx.cwd or PROJECT))
+    env.setdefault("PWD", fwd(ctx.cwd or PROJECT))
     tok = re.sub(r"\$\{([A-Za-z_]\w*):-([^}]*)\}", lambda m: env.get(m.group(1)) or m.group(2), tok)
     return re.sub(r"\$\{?([A-Za-z_]\w*)\}?", lambda m: env.get(m.group(1), m.group(0)), tok)
 
@@ -115,7 +129,7 @@ def dynamic(t):
 
 # --------------------------------------------------------------------- paths
 def protected_paths():
-    home = os.path.realpath(factory_home())
+    home = fwd(os.path.realpath(factory_home()))
     return [posixpath.join(home, n) for n in STATE_NAMES]
 
 
@@ -126,8 +140,8 @@ def resolve_prefix(tok, ctx):
         return None, False
     m = re.search(r"[*?\[{$`]", t)
     static = t[:m.start()] if m else t
-    base = str(ctx.cwd or PROJECT)
-    p = posixpath.normpath(posixpath.join(base, static)) if static else base
+    base = fwd(ctx.cwd or PROJECT)
+    p = pjoin(base, static) if static else base
     return p, m is not None
 
 
@@ -197,8 +211,7 @@ def parse_git(argv, ctx):
         deny("subcomando git dinamico ($VAR/substituicao): nao e possivel verificar")
     repo = ctx.cwd
     if c_dir is not None:
-        repo = None if dynamic(c_dir) else Path(posixpath.normpath(
-            posixpath.join(str(ctx.cwd or PROJECT), os.path.expanduser(c_dir))))
+        repo = None if dynamic(c_dir) else Path(pjoin(ctx.cwd or PROJECT, os.path.expanduser(c_dir)))
     return sub, argv[i + 1:], repo
 
 
@@ -520,8 +533,7 @@ def main_check(segs, ctx):
         argv = seg["argv"]
         if argv and posixpath.basename(argv[0]) in ("cd", "pushd"):
             tgt = argv[1] if len(argv) > 1 else os.path.expanduser("~")
-            ctx.cwd = None if (dynamic(tgt) or tgt == "-") else Path(
-                posixpath.normpath(posixpath.join(str(ctx.cwd or PROJECT), os.path.expanduser(tgt))))
+            ctx.cwd = None if (dynamic(tgt) or tgt == "-") else Path(pjoin(ctx.cwd or PROJECT, os.path.expanduser(tgt)))
             continue
         analyze_argv(argv, ctx, seg)
 
@@ -576,7 +588,7 @@ def strict_check(segs, ctx, text):
             strict_fail("leitura de arquivo sensivel (.env, chaves, credenciais)", role)
         if name == "cd":
             if args and not dynamic(args[0]):
-                ctx.cwd = Path(posixpath.normpath(posixpath.join(str(ctx.cwd or PROJECT), args[0])))
+                ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
             continue
         if name in READ_CMDS:
             if name == "sed" and not (len(args) >= 3 and args[0] == "-n" and re.fullmatch(r"\d+(,(\d+|\$))?p", args[1])):
@@ -603,7 +615,7 @@ def strict_check(segs, ctx, text):
                 else:
                     clean.append(a)
             sub = [a for a in clean if not a.startswith("-")]
-            real = posixpath.normpath(posixpath.join(str(ctx.cwd or PROJECT), sub[0])) if sub else ""
+            real = pjoin(ctx.cwd or PROJECT, sub[0]) if sub else ""
             if not (real.endswith("/factory/factory.py") and len(sub) >= 2 and sub[1] in FACTORY_READ_SUBS):
                 strict_fail("python so para `python3 factory/factory.py <show|board|stats|verify-trail|scope-check>`", role)
         else:

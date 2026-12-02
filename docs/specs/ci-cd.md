@@ -16,6 +16,8 @@ Tres workflows em `.github/workflows/`. Nenhum deles mescla, aprova ou tira PR d
 - **Deriva da wiki**: se codigo/agentes/fabrica mudaram desde o `gitHead` de `openwiki/.last-update.json`, o `openwiki-update` entra em acao.
 - **Seguranca das saidas**: titulo e branch do PR sao entrada nao confiavel. Chegam por `env:` (nunca interpolados em `run:`) e so saem como valores de dominio fechado (card validado por regex, categorias fixas, booleanos). O `workflow-lint` impede regressao dessa regra.
 
+O job `cross-platform` (macOS e Windows) e **informativo**: `continue-on-error`, fora dos checks obrigatorios.
+
 ## Checks para a protecao de branch (nomes exatos)
 
 Em *Settings > Branches > ruleset da `main`*, marque como **obrigatorios**: `identify`, `factory-tests`, `product-tests`, `workflow-lint`, `wiki-check`. Mais: exigir PR, **pelo menos 1 aprovacao**, bloquear force-push e exclusao.

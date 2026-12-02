@@ -25,8 +25,12 @@ from urllib.parse import urlparse
 
 try:
     import fcntl
-except ImportError:  # pragma: no cover (Windows)
+except ImportError:  # Windows
     fcntl = None
+try:
+    import msvcrt
+except ImportError:  # macOS/Linux
+    msvcrt = None
 
 ROOT = Path(os.environ.get("FACTORY_HOME") or Path(__file__).resolve().parent)
 CARDS = ROOT / "cards"
@@ -90,15 +94,27 @@ def config():
 def locked():
     """Lock exclusivo do estado (varios agentes em paralelo escrevem via CLI/MCP)."""
     ROOT.mkdir(parents=True, exist_ok=True)
-    if fcntl is None:
-        yield
-        return
-    with LOCK.open("w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+    if fcntl is None and msvcrt is None:
+        raise FactoryError("sem mecanismo de lock (fcntl/msvcrt): recuso escrever o estado sem exclusao mutua")
+    with LOCK.open("a+b") as f:
+        if fcntl is not None:
+            fcntl.flock(f, fcntl.LOCK_EX)
+        else:  # Windows: trava 1 byte; LK_LOCK tenta ~10s e levanta OSError, entao repete ate conseguir
+            f.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
         try:
             yield
         finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
+            if fcntl is not None:
+                fcntl.flock(f, fcntl.LOCK_UN)
+            else:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 # -------------------------------------------------------------- normalizacao

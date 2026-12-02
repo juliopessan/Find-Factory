@@ -99,7 +99,7 @@ def check_wiki(root="."):
         try:
             json.loads(f.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            problems.append(f"{f.relative_to(root)}: JSON invalido ({type(e).__name__})")
+            problems.append(f"{f.relative_to(root).as_posix()}: JSON invalido ({type(e).__name__})")
     pages = [p for p in base.rglob("*.md")]
     for p in pages:
         # index.md de subpasta e listagem gerada pelo OpenWiki (sem frontmatter por desenho); paginas de conteudo exigem.
@@ -107,7 +107,7 @@ def check_wiki(root="."):
             continue
         head = p.read_text(encoding="utf-8", errors="replace")[:4]
         if not head.startswith("---"):
-            problems.append(f"{p.relative_to(root)}: sem frontmatter")
+            problems.append(f"{p.relative_to(root).as_posix()}: sem frontmatter")
     if pages and not (base / ".page-manifest.json").exists():
         problems.append(f"{WIKI_DIR}/.page-manifest.json ausente")
     if (base / ".run.json").exists():

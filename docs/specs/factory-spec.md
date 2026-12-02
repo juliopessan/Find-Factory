@@ -40,6 +40,8 @@ Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acomp
 | Sem segredo | `triage` bloqueia | `prompt_guard` (pedido), `bash_guard` (comando) | | |
 | Trilha confiavel | hash encadeado; `verify-trail` | `session_start` alerta se quebrada | | `factory_verify_trail` |
 | Falha nao gira em loop | `rework` max 2, depois `blocked` | | | |
+| Workflows nao furam os gates | | `scope_guard`: `.github/` e area proibida ao builder e pede `ask` fora de branch de card | | `workflow-lint` (CI, em todo PR): SHA fixado, `permissions`, sem `pull_request_target`, sem injecao, sem auto-merge, PR de workflow em rascunho |
+| Execucao real de testes | `evidence --kind ci --ref <URL da execucao>` | | | CI: `product-tests`/`factory-tests` (ver `ci-cd.md`) |
 | Docs (OpenWiki) atuam DEPOIS do QA | `docs_after_qa`: `plan` exige a fatia `docs:openwiki/`; `move review` exige `openwiki-update` do papel `docs`, mais novo que o ultimo QA/Security; `ingest` do docs so com o card em `qa` | `scope_guard`: com o card em `qa` so se escreve na fatia de dono `docs`; em `build` so nas fatias de codigo | | `openwiki_*` (MCP) so no agente `docs` |
 
 ## Evidencia
@@ -69,5 +71,6 @@ Desfecho (calculado, nunca digitado):
 - Protecao de branch e scanning do GitHub nao sao consultados pela Factory (sem acesso); ficam `NOT_RUN`, nunca "limpo".
 - `--by` do gate e declarativo; quem garante o humano e a regra `ask` (mais `FACTORY_HUMANS` como allowlist opcional).
 - `verify-trail` so detecta truncamento/reescrita se voce guardar um **ancora** (hash de ponta) fora do alcance dos agentes (`verify-trail --anchor <hash>`); sem `FACTORY_TRAIL_KEY` um atacante local consegue refazer a cadeia.
+- Os workflows de CI/CD sao novos e **nao foram executados antes do primeiro PR que os contem**; `kind: ci` prova URL valida, nao que o CI existe (ver `ci-cd.md`).
 - Sem `fcntl` (Windows) nao ha lock de arquivo: use WSL/Linux/macOS.
 - Cards paralelos que alteram `openwiki/` podem conflitar no merge: a wiki e gerada; resolva regenerando (ver `openwiki-integration.md`).

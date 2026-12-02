@@ -29,7 +29,10 @@
       "mcp__openwiki__openwiki_submit_page",
       "mcp__openwiki__openwiki_finish",
       "mcp__openwiki__openwiki_search",
-      "mcp__openwiki__openwiki_read"
+      "mcp__openwiki__openwiki_read",
+      "Bash(python3 factory/openwiki_driver.py *)",
+      "Bash(python3 factory/ci_identify.py *)",
+      "Bash(python3 factory/ci_lint_workflows.py *)"
     ],
     "ask": [
       "Bash(*factory.py*gate*approve*)",

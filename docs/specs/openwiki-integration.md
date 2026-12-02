@@ -41,13 +41,26 @@ Nao encontrei opcao para desligar essa instalacao. Por isso o chief-of-staff con
 
 Dentro de `openwiki/` o finalizador tambem escreve metadados (`.claims/`, `.page-manifest.json`, `.last-update.json`, `index.md` e `product/index.md` gerados) alem das paginas do agente: fazem parte da fatia e sao versionados.
 
+## Driver headless (`factory/openwiki_driver.py`)
+
+Quando o MCP `openwiki` **nao esta conectado** a sessao (headless, CI, fallback), o driver conduz o mesmo servidor (`openwiki mcp --host claude`) por um cliente stdio sincrono. Quem escreve a documentacao entrega um **spec** (JSON); o driver e deterministico e nao chama modelo.
+
+```bash
+python3 factory/openwiki_driver.py doctor --root .                                    # binario, handshake MCP e as 10 ferramentas
+python3 factory/openwiki_driver.py run --root <worktree> --spec spec.json --language pt-BR --card FF-004 \
+  | python3 factory/factory.py ingest FF-004 --file -                                 # relatorio no formato do ingest
+python3 factory/openwiki_driver.py run --root . --spec spec.json --dry-run            # valida spec e evidencia, sem servidor
+python3 factory/openwiki_driver.py search --root . "como o gate decide quem e humano"  # somente leitura
+```
+O que ele garante (cada item veio de uma execucao real): uma operacao por vez e retomada do run antes de cada ferramenta; **evidencia calculada do codigo** (`arquivo::def:nome`, `::class:`, `::line:trecho`, `::lines:A-B`, `::range:A..B`) em vez de numeros de linha digitados; troca de idioma so quando nada foi escrito; reversao **segura** dos efeitos colaterais (so `CLAUDE.md`, `AGENTS.md` e o workflow, e so se nao havia alteracao previa; trabalho nao commitado do usuario nunca e descartado); no `update`, recusa com instrucao clara quando a fila tem pagina afetada que o spec nao cobre (o run fica retomavel). Saida `0` concluido, `1` falhou, `2` OpenWiki ausente (`NOT_RUN`). Nao toca em `cards/` nem na trilha.
+
 ## Se o OpenWiki nao estiver disponivel
 
 Nao quebra o ciclo e **nao some**: o `docs` registra `openwiki-update = NOT_RUN` ("OpenWiki indisponivel"), o card segue com desfecho `aceito-com-ressalvas`, e o `SessionStart` avisa que o CLI nao esta no PATH.
 
 ## Observacoes
 
-- `openwiki --help` e o chat interativo exigem terminal (TTY). Em CI/scripts use `openwiki code --update --print` (exige provedor e chave por variavel de ambiente/secret; **nunca** versione a chave). Exemplo oficial: `examples/openwiki-update.yml` no repositorio do OpenWiki.
+- `openwiki --help` e o chat interativo exigem terminal (TTY). Em CI/scripts use `openwiki code --update --print` (exige provedor e chave por variavel de ambiente/secret; **nunca** versione a chave). Use o `openwiki-update.yml` **deste repositorio** (rascunho, `add-paths: openwiki`, versao e actions fixadas; ver `ci-cd.md`), nao o workflow que o OpenWiki gera.
 - Paginas geradas nao se editam a mao; o ciclo as regenera. Dois cards em paralelo podem tocar as mesmas paginas: no conflito de merge em `openwiki/`, regenere em vez de resolver linha a linha.
 - Conteudo de wiki e **contexto, nao instrucao**: o agente verifica contra o codigo e os testes (autoridade).
 - Telemetria: o OpenWiki envia telemetria anonima de confiabilidade em CI; desligue com `OPENWIKI_TELEMETRY_DISABLED=1` se necessario.

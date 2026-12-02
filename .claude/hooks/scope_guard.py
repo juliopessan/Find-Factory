@@ -8,7 +8,7 @@
      * card em `qa`:    somente fatias de dono `docs` (agente de docs apos o QA, ex.: openwiki/).
    Qualquer outra coluna: bloqueado. Branch `factory/FF-*` sem card valido, HEAD solto e nomes
    parecidos (factory/FF-001-x, factory/ff-001) tambem sao bloqueados.
-3. `.claude/`, `.mcp.json` e `factory/*.py|.sh` fora de branch de card pedem confirmacao (`ask`):
+3. `.claude/`, `.mcp.json`, `.github/` (workflows) e `factory/*.py|.sh` fora de branch de card pedem confirmacao (`ask`):
    os hooks nao desligam a si mesmos sem um humano ver.
 """
 import json
@@ -23,7 +23,7 @@ from _common import PROJECT, deny, factory_home, read_input
 STATE_DIRS = ("cards", "specs", "reports")
 STATE_FILES = ("trail.jsonl", "dispatch.jsonl", ".lock")
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
-SELF_PROTECT_RE = re.compile(r"(^|/)(\.claude/(hooks|agents|commands)/.+|\.claude/settings(\.local)?\.json|\.mcp\.json|factory/[^/]+\.(py|sh|json))$")
+SELF_PROTECT_RE = re.compile(r"(^|/)(\.claude/(hooks|agents|commands)/.+|\.claude/settings(\.local)?\.json|\.mcp\.json|\.github/.+|factory/[^/]+\.(py|sh|json))$")
 
 
 def git(top, *args):

@@ -6,6 +6,7 @@ API de pedidos (Python stdlib) + UI estatica. Produto de exemplo operado pela **
 - Testes do produto: `python3 -m unittest tests.test_orders`. A Factory NAO os executa (NOT_RUN); quem opera o repo roda.
 - Testes da Factory (regras, hooks, MCP): `python3 -m unittest tests.test_factory tests.test_hardening`.
 - Pedido de demonstracao: `docs/pedido-joana.md`.
+- SPEC padrao do marketplace: `docs/specs/prd-marketplace-b2b.md`; todo pedido de feature segue `docs/specs/templates/feature.md`.
 
 ## Find Factory
 Leia o `README.md` (instalacao passo a passo) e `docs/specs/`. Docs (OpenWiki) atuam **depois do QA**: o card so vai a `review` com `openwiki-update` do papel `docs` mais novo que o QA (`factory/config.json`: `docs_after_qa`).

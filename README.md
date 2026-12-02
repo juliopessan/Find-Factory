@@ -60,9 +60,30 @@ Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, s
 
 | | |
 |---|---|
-| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência, driver do OpenWiki, CI) | **148** (1 só roda com o OpenWiki real, e passou), todos passando |
+| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência, driver do OpenWiki, CI) | **165** (1 só roda com o OpenWiki real, e passou), todos passando |
 | Revisões adversariais independentes (núcleo e hooks) | 2; todo achado confirmado virou teste de regressão |
 | Ciclo real no produto de exemplo | 3 cards fechados → issues e **3 PRs em rascunho** ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
+
+## A aceleração: os gargalos da esteira de dev, um a um
+
+A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um gargalo concreto da esteira — e nenhuma delas troca prova por promessa.
+
+| Gargalo da esteira hoje | Como a fábrica resolve | Ferramenta |
+|---|---|---|
+| Pedido chega vago; ninguém sabe quando está "pronto" | Todo pedido nasce de uma **SPEC padrão** e de um template com critério observável; pedido vago vai para `blocked` | [PRD padrão](docs/specs/prd-marketplace-b2b.md) · [template de feature](docs/specs/templates/feature.md) · Chief of Staff |
+| Uma mudança por vez, conflitos de merge | Fatias disjuntas, até 5 cards por onda, cada um no seu `git worktree` | Architect · `wt.sh` · `scope_guard` |
+| "Testei aqui" sem prova | Evidência tipada: só CI observado vira `PASS`; o resto é `NOT_RUN` | GitHub Actions (`ci`, `post-merge`) · `factory.py` |
+| Teste de interface manual e frágil | E2E determinístico no CI; exploração por agente só gera achados e specs, nunca `PASS` | Playwright (CI) · Playwright MCP · computer use / browser use (exploratório) |
+| Documentação sempre atrasada | Wiki atualizada por card, **depois** do QA; sem ela o card não vai a `review` | Docs + OpenWiki |
+| Integrações com chave real na mão de quem codifica | MCP por papel, chave só por credencial do ambiente, sempre sandbox | MCP Mercur · Stripe (teste) · Focus NFe (sandbox) · Postgres só leitura |
+| Custo de uso da assinatura cresce com o contexto | Context engineering determinístico: pacote por papel, teto de tokens, checkpoint reproduzível ao cruzar o limiar (400k na janela de 1M) | `brief(card, papel)` · `checkpoint(card)` · modelo e MCP por papel |
+| Time misto Mac/Windows, cada máquina de um jeito | Diagnóstico único, LF forçado, lock portável, CI em macOS e Windows | `factory/doctor.py` · `.gitattributes` · job `cross-platform` |
+| Espera opaca ("está travado?") | Progresso com verbos honestos na fábrica; no produto, estado "pensando" com a etapa real e acessível | `spinnerVerbs` · E10 do PRD |
+| Merge apressado | A fábrica não tem merge; PR sempre em rascunho; três gates humanos | `settings.json` (deny) · proteção da `main` |
+
+**O efeito na esteira:** o humano sai de digitar código e conferir palavra de assistente para decidir três coisas por card — o que entra, o que acompanha, o que publica. O resto anda sozinho, em paralelo, com lastro e com custo de tokens previsível.
+
+**O próximo capítulo:** o primeiro produto construído assim é o marketplace B2B da FIND sobre Mercur. O [PRD padrão](docs/specs/prd-marketplace-b2b.md) já traz os épicos (onboarding, pagamento e repasse, fiscal brasileiro, RFP, demandas, E2E), cada feature com critério observável pronta para virar `/factory <pedido>`.
 
 ---
 
@@ -205,6 +226,7 @@ Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira 
 .github/workflows/   ci · post-merge · openwiki-update
 factory/             factory.py (CLI), mcp_server.py (MCP), openwiki_driver.py (OpenWiki headless), ci_identify.py e ci_lint_workflows.py (CI), config.json, wt.sh
 docs/specs/          factory-spec · harness-playbook · openwiki-integration · ci-cd · agent-report.schema.json
+                     prd-marketplace-b2b (SPEC padrão) · templates/feature.md
 src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 ```
 

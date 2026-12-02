@@ -8,6 +8,8 @@ API de pedidos (Python stdlib) + UI estatica. Produto de exemplo operado pela **
 - Pedido de demonstracao: `docs/pedido-joana.md`.
 
 ## Find Factory
+Leia o `README.md` (instalacao passo a passo) e `docs/specs/`. Docs (OpenWiki) atuam **depois do QA**: o card so vai a `review` com `openwiki-update` do papel `docs` mais novo que o QA (`factory/config.json`: `docs_after_qa`).
+
 Rodar: `claude --agent chief-of-staff` (subagentes nao criam subagentes: o orquestrador precisa ser o agente principal) ou `/factory <pedido>`; `/factory-wave` roda uma onda paralela; `/factory-status` mostra quadro, gates e trilha.
 
 Fonte da verdade: `docs/specs/factory-spec.md` (regras e onde cada uma e aplicada) e `docs/specs/harness-playbook.md` (raciocinio, paralelismo e resultado). Contrato dos agentes: `docs/specs/agent-report.schema.json`.
@@ -20,5 +22,6 @@ Invariantes (aplicadas por CLI, hooks, permissoes e MCP, nao so por prompt):
 5. Em branch `factory/FF-NNN` so se escreve dentro das fatias do card e com o card em `build`.
 6. PASS exige referencia; so CI/execucao observada conta como execucao; teste do produto sem isso e `NOT_RUN`.
 7. Fatias disjuntas; onda <= 5; falha -> `rework` (max 2) -> `blocked`.
+8. Subagentes rodam em modo estrito (lista de permissao no `bash_guard`); a protecao de branch do GitHub e a parede final.
 
-Hooks em `.claude/hooks/` (`bash_guard`, `scope_guard`, `prompt_guard`, `session_start`, `dispatch_log`); MCP `factory` em `factory/mcp_server.py` (leitura + `ingest`; sem gate, sem open, sem merge).
+Hooks em `.claude/hooks/` (`bash_guard`, `scope_guard`, `prompt_guard`, `session_start`, `dispatch_log`); MCP `factory` em `factory/mcp_server.py` (leitura + `ingest`; sem gate, sem open, sem merge); MCP `openwiki` (docs). Testes: `python3 -m unittest discover -s tests`.

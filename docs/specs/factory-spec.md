@@ -13,7 +13,7 @@ stateDiagram-v2
     ready --> build: gate implementation aprovado + plano disjunto
     ready --> blocked: gate recusado / fatias sobrepostas
     build --> qa: builder entregou (escopo conferido)
-    qa --> review: evidencia registrada
+    qa --> review: evidencia + docs (OpenWiki) apos o QA
     qa --> build: rework (max 2)
     review --> build: rework (max 2)
     qa --> blocked: 3a retentativa
@@ -40,6 +40,7 @@ Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acomp
 | Sem segredo | `triage` bloqueia | `prompt_guard` (pedido), `bash_guard` (comando) | | |
 | Trilha confiavel | hash encadeado; `verify-trail` | `session_start` alerta se quebrada | | `factory_verify_trail` |
 | Falha nao gira em loop | `rework` max 2, depois `blocked` | | | |
+| Docs (OpenWiki) atuam DEPOIS do QA | `docs_after_qa`: `plan` exige a fatia `docs:openwiki/`; `move review` exige `openwiki-update` do papel `docs`, mais novo que o ultimo QA/Security; `ingest` do docs so com o card em `qa` | `scope_guard`: com o card em `qa` so se escreve na fatia de dono `docs`; em `build` so nas fatias de codigo | | `openwiki_*` (MCP) so no agente `docs` |
 
 ## Evidencia
 
@@ -51,9 +52,22 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
+## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
+
+| Camada | O que garante | O que NAO garante |
+|---|---|---|
+| **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** A Factory nao consegue consultar nem alterar isso. | Precisa ser ligada por voce (README, passo "Proteja a main"). |
+| `ask` em `gate approve/refuse` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar a decisao de um gate. | Depende de a permissao `ask` nao ter sido removida. |
+| CLI `factory.py` | Regras de estado, evidencia, escopo, trilha encadeada (HMAC se `FACTORY_TRAIL_KEY`). | `--actor` e declarativo; sem a `tools` do agente, qualquer processo local pode chamar o CLI. |
+| `tools` de cada agente (frontmatter) | Builder nao tem Bash; reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
+| `bash_guard` **estrito** (subagentes) | Lista de permissao: leitores so leem; `pr-review` so comenta; `integrations` so abre issue/work item/PR em rascunho. | Depende de o hook receber `agent_id` do subagente (ou `FACTORY_BASH_MODE=strict`). |
+| `bash_guard` **principal** (sessao do orquestrador/humano) | Cinto de seguranca por tokens contra erro e prompt injection: aspas, escapes, variaveis atribuidas antes, `sh -c`, `eval`, `find -exec`, flags combinadas de push, endpoints `gh api`. | **Nao e sandbox**: `python3 -c`, scripts externos, `$(...)` no lugar do executavel sao bloqueados quando detectados, mas codigo arbitrario via interpretador continua possivel. |
+| `scope_guard` | Em branch de card so se escreve nas fatias certas, na coluna certa; estado da Factory nunca por Write/Edit; falha fechada. | Escrita por shell nao passa por ele (por isso o builder nao tem Bash). |
+
 ## Riscos residuais (honestidade)
 
-- Hooks sao defesa em profundidade, nao sandbox: `python3 -c "..."` ou comandos montados dinamicamente podem escapar do `bash_guard`. A barreira real contra aprovacao indevida e o `ask` em gate + `deny` de merge no `settings.json`.
-- `scope_guard` e `Write/Edit`: um builder com Bash poderia escrever por shell. Por isso o builder **nao tem Bash**.
-- Protecao de branch e scanning do GitHub nao sao consultados (sem acesso); a Factory registra `NOT_RUN`, nao "limpo".
-- `--by` e declarativo; quem garante que e humano e a regra `ask` (decisao dentro do harness).
+- Protecao de branch e scanning do GitHub nao sao consultados pela Factory (sem acesso); ficam `NOT_RUN`, nunca "limpo".
+- `--by` do gate e declarativo; quem garante o humano e a regra `ask` (mais `FACTORY_HUMANS` como allowlist opcional).
+- `verify-trail` so detecta truncamento/reescrita se voce guardar um **ancora** (hash de ponta) fora do alcance dos agentes (`verify-trail --anchor <hash>`); sem `FACTORY_TRAIL_KEY` um atacante local consegue refazer a cadeia.
+- Sem `fcntl` (Windows) nao ha lock de arquivo: use WSL/Linux/macOS.
+- Cards paralelos que alteram `openwiki/` podem conflitar no merge: a wiki e gerada; resolva regenerando (ver `openwiki-integration.md`).

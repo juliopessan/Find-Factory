@@ -1,0 +1,201 @@
+# Find Factory
+
+**Uma fábrica de software de agentes: do pedido ao pull request em rascunho, com três decisões humanas e nenhuma afirmação sem prova.**
+
+```
+Pedido → Triagem → Plano → Construção ∥ → QA · Security → Docs (OpenWiki) → PR em rascunho
+```
+
+*Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige evidência — e deixa para você só as decisões que são suas.*
+
+---
+
+## Ato 1 — O cenário atual
+
+Hoje, quando você pede uma mudança a um assistente de IA, ele escreve o código, diz que testou e abre o PR. **A palavra do assistente é a única evidência** — ninguém sabe o que foi de fato executado, o que ficou sem verificar, nem se ele mexeu onde não devia.
+
+```mermaid
+flowchart LR
+    A[Pedido] --> B[Conversa com o assistente] --> C[Código] --> D["'Funciona!'"] --> E[PR / merge]
+```
+
+> **A limitação:** sem gates, sem escopo e sem prova, um PR "verde" pode esconder tudo o que ninguém conferiu.
+
+## Ato 2 — O que muda
+
+A fábrica é uma **evolução** desse mesmo caminho, não uma reconstrução. O pedido continua sendo seu, e a decisão de mesclar continua sendo humana. Mudam as quatro etapas do meio: quem organiza, quem constrói, o que conta como prova e o que chega ao PR.
+
+```mermaid
+flowchart LR
+    A[Pedido] --> B["Chief of Staff: triagem, plano e gate 1 humano"] --> C["Construtores em paralelo, presos às suas fatias"] --> D["QA · Security · Docs (OpenWiki): evidência tipada"] --> E["PR em rascunho + gates 2 e 3 humanos"]
+    classDef hl fill:#FF5800,stroke:#C43E00,color:#12100E;
+    class B,C,D,E hl;
+```
+
+O ciclo, por papel (10 agentes em `.claude/agents/`):
+
+| Etapa | Quem | O que a máquina garante (não o prompt) |
+|---|---|---|
+| Triagem | **Chief of Staff** (único que abre card) | Pedido vago, com segredo ou com force-push vai para `blocked` |
+| Plano | **Architect** | Fatias com dono e caminho; fatias sobrepostas travam o card |
+| Gate 1 | **Você** | Aprovar exige confirmação (`ask`) e não aceita nome de agente |
+| Construção | **Builder** + donos **Frontend** / **Backend** | Só escreve na própria fatia, com o card em `build`; sem Bash |
+| Verificação | **QA** · **Security** · **PR Review** | Só leem; `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
+| Docs | **Docs** + [OpenWiki](https://github.com/juliopessan/openwiki) | Entra **depois do QA**; só escreve em `openwiki/`; sem ele, o card não vai a `review` |
+| Entrega | **Integrations** | Issue / work item e PR **em rascunho**; nunca merge, nunca approve |
+| Gates 2 e 3 | **Você** | O gate 2 libera o acompanhamento, não um merge; o 3 aceita (ou retém) o release |
+
+Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, sem pisar nos arquivos do outro. Se o QA reprova, o card volta ao builder — no máximo duas vezes; depois, pergunta a você.
+
+## Ato 3 — O resultado
+
+- **Cada afirmação tem lastro.** "Lido no código" e "executado em CI" são coisas diferentes e aparecem diferentes. O que não foi executado chega ao PR como `NOT_RUN`, não escondido.
+- **Você decide só o que é seu:** o que entra em obra, o que vira acompanhamento e o que é publicado. O resto é autônomo.
+- **Nada vai para a `main` sem você.** A fábrica não tem comando de merge — e, no GitHub, a sua proteção de branch é a parede final.
+- **Mais pedidos ao mesmo tempo**, sem conflito de escopo.
+- **A documentação acompanha o código:** a wiki do repositório é atualizada por card, depois do QA.
+- **Tudo é auditável:** cada passo deixa uma linha numa trilha encadeada por hash; adulteração é detectada.
+
+### Provas
+
+| | |
+|---|---|
+| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência) | **103**, todos passando |
+| Revisões adversariais independentes (núcleo e hooks) | 2; todo achado confirmado virou teste de regressão |
+| Ciclo real no produto de exemplo | 3 cards fechados → issues e **3 PRs em rascunho** ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
+
+---
+
+## Instalação, passo a passo
+
+### Antes de começar
+
+| Precisa de | Versão | Para quê |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs) | atual | rodar os agentes (`claude`) |
+| Python | 3.13 (testado); 3.9+ esperado, não verificado | CLI, hooks e MCP da fábrica (só biblioteca padrão) |
+| Git | 2.31+ | worktrees por card |
+| [GitHub CLI](https://cli.github.com) (`gh`) | atual | issues e PRs em rascunho |
+| Node.js + npm | **22.22+** | *opcional:* OpenWiki (sem ele, o docs registra `NOT_RUN`) |
+| macOS, Linux ou WSL | — | a fábrica usa `fcntl` (lock de arquivo); Windows nativo não é suportado |
+
+### 1. Baixe o repositório
+
+```bash
+git clone https://github.com/juliopessan/Find-Factory.git
+cd Find-Factory
+git checkout factory/hardening   # só enquanto o PR do hardening não for mesclado
+```
+
+### 2. Confira que a fábrica está íntegra
+
+```bash
+python3 -m unittest discover -s tests
+```
+Esperado: `OK` ao final (103 testes na branch `factory/hardening`). Se algo falhar, **pare aqui**: as travas de segurança dependem desses testes.
+
+### 3. Entre no GitHub com o `gh`
+
+```bash
+gh auth login
+gh auth status
+```
+
+### 4. Instale o OpenWiki (agente de docs após o QA)
+
+```bash
+npm install -g openwiki
+openwiki integrations install claude --project
+openwiki integrations list
+```
+O segundo comando **mescla** o servidor `openwiki` no `.mcp.json` (o servidor `factory` permanece) e instala o skill em `.claude/skills/openwiki`. Detalhes e o que fazer sem ele: [`docs/specs/openwiki-integration.md`](docs/specs/openwiki-integration.md).
+
+> `openwiki --help` e o chat do OpenWiki exigem um terminal interativo. Não use em scripts; para CI veja o doc acima.
+
+### 5. Proteja a `main` no GitHub (a parede de verdade)
+
+A fábrica não consegue consultar nem alterar a proteção de branch — e nem deve. No GitHub: **Settings → Branches → Add branch ruleset** (ou *branch protection rule*) para `main`:
+
+- exigir **pull request** antes de mesclar e **pelo menos 1 aprovação**;
+- **bloquear force-push** e **bloquear a exclusão** da branch;
+- não permitir *bypass* para quem roda a fábrica.
+
+Sem isso, os hooks são cinto de segurança, não parede ([por quê](docs/specs/factory-spec.md#onde-esta-a-parede-de-verdade-e-onde-esta-o-cinto-de-seguranca)).
+
+### 6. Abra o Claude Code como orquestrador
+
+```bash
+claude --agent chief-of-staff
+```
+Aprove os servidores MCP do projeto quando o Claude Code perguntar (`factory` e `openwiki`). Ao iniciar, o hook de sessão mostra o quadro, os gates pendentes e avisa se o OpenWiki não estiver no PATH. Dentro do Claude Code, `/mcp` deve listar os dois servidores como conectados e `/factory-status` resume o estado.
+
+> O orquestrador precisa ser o **agente principal**: subagentes do Claude Code não criam outros subagentes.
+
+### 7. Faça o primeiro pedido
+
+Cole o conteúdo de [`docs/pedido-joana.md`](docs/pedido-joana.md) (ou use `/factory <seu pedido com critério observável>`). Você verá, nesta ordem:
+
+1. **Triagem** — o card entra em `ready` (ou vai para `blocked` se o pedido for vago).
+2. **Especificação** gravada; nada no repositório muda.
+3. **Gate 1** — a fábrica pergunta se libera a implementação. *(Sua decisão.)*
+4. **Plano e construção** — fatias `backend:src/api/`, `frontend:src/ui/` e `docs:openwiki/`; builders em paralelo.
+5. **QA + Security** (+ PR Review) em paralelo, e **só depois o Docs/OpenWiki**.
+6. **Gate 2** — libera o acompanhamento. *(Sua decisão; não é merge.)*
+7. **Entrega** — issue e **PR em rascunho** no GitHub.
+8. **Gate 3** — aceitar o release (desfecho `aceito` ou `aceito-com-ressalvas`) ou reter. *(Sua decisão.)*
+9. **Relatório** em `factory/reports/FF-001.md`, com contexto, critérios, donos, evidência, gates e o próximo passo.
+
+O merge do PR é **seu**, depois de rodar os testes do produto (`python3 -m unittest tests.test_orders`) — a fábrica nunca os executa.
+
+### 8. Ajustes opcionais de segurança
+
+```bash
+export FACTORY_HUMANS="julio,joana"        # só estes nomes podem decidir gates (allowlist)
+export FACTORY_TRAIL_KEY="<segredo longo>" # trilha com HMAC; guarde fora do alcance dos agentes
+python3 factory/factory.py verify-trail    # confere a cadeia; use --anchor <hash> para detectar truncamento
+```
+
+### Comandos do dia a dia
+
+| Comando | O que faz |
+|---|---|
+| `/factory <pedido>` | abre e conduz um pedido |
+| `/factory-wave` | roda uma onda paralela (até 5 cards) |
+| `/factory-status` | quadro, gates pendentes, trilha e paralelismo |
+| `python3 factory/factory.py board` / `stats` | quadro e telemetria |
+| `python3 -m unittest discover -s tests` | valida as travas |
+
+### Usar no seu próprio produto
+
+Copie para a raiz do seu repositório: `.claude/`, `.mcp.json`, `factory/`, `docs/specs/` e `CLAUDE.md`. Ajuste os donos/caminhos no plano (frontend, backend, integrations, docs) e rode os passos 2 a 6.
+
+### Se algo não funcionar
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| `BLOQUEADO: ...` ao rodar um comando | um hook de segurança recusou | leia a mensagem: ela diz a regra e o caminho permitido; não contorne |
+| `openwiki-update = NOT_RUN` | OpenWiki ausente ou MCP desconectado | `npm install -g openwiki` + passo 4; reinicie o Claude Code |
+| `gh pr create` falha com GraphQL | GraphQL indisponível em sessões cloud | a fábrica usa a API REST (`gh api`); já é o caminho padrão |
+| `review exige a atualização de docs` | o QA rodou depois do docs (ou o docs não rodou) | rode o agente `docs` de novo |
+| `ERRO: trilha adulterada` | alguém alterou `factory/trail.jsonl` | investigue; a fábrica se recusa a escrever sobre trilha corrompida |
+| Erro de `fcntl` | Windows nativo | use WSL, Linux ou macOS |
+
+## Mapa do repositório
+
+```
+.claude/agents/      10 papéis (chief-of-staff, architect, frontend, backend, builder, qa, security, pr-review, integrations, docs)
+.claude/hooks/       bash_guard · scope_guard · prompt_guard · session_start · dispatch_log
+.claude/commands/    /factory · /factory-wave · /factory-status
+factory/             factory.py (CLI), mcp_server.py (MCP), config.json, wt.sh (worktree por card)
+docs/specs/          factory-spec · harness-playbook · openwiki-integration · agent-report.schema.json
+src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
+```
+
+## Limites, ditos com franqueza
+
+- Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
+- A fábrica **não executa** build nem testes do produto: por desenho, tudo o que depende disso fica `NOT_RUN` até alguém (ou um CI) executar.
+- `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
+- Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.
+
+Regras completas e onde cada uma é aplicada: [`docs/specs/factory-spec.md`](docs/specs/factory-spec.md). Como a fábrica raciocina, paraleliza e fecha o resultado: [`docs/specs/harness-playbook.md`](docs/specs/harness-playbook.md).

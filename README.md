@@ -117,7 +117,7 @@ Confira com `python3 factory/openwiki_driver.py doctor` (binário, handshake e a
 A fábrica não consegue consultar nem alterar a proteção de branch — e nem deve. No GitHub: **Settings → Branches → Add branch ruleset** (ou *branch protection rule*) para `main`:
 
 - exigir **pull request** antes de mesclar e **pelo menos 1 aprovação**;
-- exigir os **checks de status** do CI: `factory-tests`, `product-tests`, `workflow-lint` e `wiki-check` ([o que cada um faz](docs/specs/ci-cd.md));
+- exigir os **checks de status** do CI: `identify`, `factory-tests`, `product-tests`, `workflow-lint` e `wiki-check` ([o que cada um faz](docs/specs/ci-cd.md));
 - **bloquear force-push** e **bloquear a exclusão** da branch;
 - não permitir *bypass* para quem roda a fábrica.
 

@@ -62,7 +62,8 @@ jobs:
 
   factory-tests:
     name: factory-tests
-    needs: identify
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -79,8 +80,9 @@ jobs:
   product-tests:
     name: product-tests
     needs: identify
-    # mudanca so de docs/wiki dispensa; "pulado" conta como aprovado em checks obrigatorios
-    if: needs.identify.outputs.run_product_tests == 'true'
+    # mudanca so de docs/wiki dispensa; "pulado" conta como aprovado em checks obrigatorios.
+    # Se `identify` falhar, NAO dispensa: roda por seguranca (falha fechada).
+    if: ${{ always() && (github.event_name != 'pull_request_review' || github.event.review.state == 'approved') && (needs.identify.result != 'success' || needs.identify.outputs.run_product_tests == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -96,7 +98,8 @@ jobs:
 
   workflow-lint:
     name: workflow-lint
-    needs: identify
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -112,7 +115,8 @@ jobs:
 
   wiki-check:
     name: wiki-check
-    needs: identify
+    # independente de `identify`: se a identificacao falhar, este check AINDA roda (pulado satisfaria a protecao de branch)
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

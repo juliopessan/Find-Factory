@@ -43,6 +43,28 @@ class TestLintRules(unittest.TestCase):
         t = "# nao usa pull_request_target nem gh pr merge --auto\n" + HDR + "      - run: echo oi # ${{ github.head_ref }} so comentario\n"
         self.assertEqual(L.lint(t, "c"), [])
 
+    def test_copilot_findings_regression(self):
+        # 1) '#' dentro de bloco `run: |` nao e comentario YAML: a expressao continua sendo injecao
+        t1 = HDR + "      - run: |\n          echo \"# ${{ github.event.pull_request.title }}\"\n"
+        self.assertTrue(has(L.lint(t1, "t1"), "W4"), L.lint(t1, "t1"))
+        # 2) expressao no meio do script, em varias linhas, tambem
+        t2 = HDR + "      - run: |\n          a=1\n          b=${{ github.head_ref }}\n"
+        self.assertTrue(has(L.lint(t2, "t2"), "W4"))
+        # 3) `- run: |` seguido de `env:` irmao: o env NAO faz parte do script (nao e falso positivo)
+        t3 = HDR + "      - run: |\n          echo \"$T\"\n        env:\n          T: ${{ github.event.pull_request.title }}\n"
+        self.assertEqual(L.lint(t3, "t3"), [])
+        # 4) add-paths multilinha com .github deve ser pego; o formato multilinha limpo passa
+        cpr = f"      - uses: peter-evans/create-pull-request@{SHA}\n        with:\n          draft: true\n"
+        bad = HDR + cpr + "          add-paths: |\n            openwiki\n            .github/workflows\n"
+        self.assertTrue(has(L.lint(bad, "bad"), "W6"), L.lint(bad, "bad"))
+        bad2 = HDR + cpr + "          add-paths: |\n            *\n"
+        self.assertTrue(has(L.lint(bad2, "bad2"), "W6"))
+        good = HDR + cpr + "          add-paths: |\n            openwiki\n"
+        self.assertEqual(L.lint(good, "good"), [])
+        # 5) draft: true de OUTRO passo nao vale para o create-pull-request
+        other = HDR + "      - run: echo\n        with:\n          draft: true\n" + f"      - uses: peter-evans/create-pull-request@{SHA}\n        with:\n          add-paths: openwiki\n"
+        self.assertTrue(has(L.lint(other, "o"), "W6"))
+
     def test_unpinned_local_action_is_fine_but_remote_is_not(self):
         self.assertEqual(L.lint(HDR + "      - uses: ./.github/actions/x\n", "l"), [])
         self.assertTrue(has(L.lint(HDR + f"      - uses: a/b@{SHA[:39]}\n", "short"), "W1"))
@@ -65,6 +87,13 @@ class TestRealWorkflows(unittest.TestCase):
         for job in ("factory-tests", "product-tests", "workflow-lint", "wiki-check", "ready-report", "identify"):
             self.assertRegex(ci, rf"(?m)^\s+name: {job}$")
         self.assertIn("github.event.review.state == 'approved'", ci)
+        # Copilot: checks obrigatorios nao podem depender de `identify` (pulado satisfaz a protecao de branch)
+        for job in ("factory-tests", "workflow-lint", "wiki-check"):
+            block = re.search(rf"(?ms)^  {job}:\n(.*?)(?=^  \S|\Z)", ci).group(1)
+            self.assertNotIn("needs:", block, job)
+        pt = re.search(r"(?ms)^  product-tests:\n(.*?)(?=^  \S|\Z)", ci).group(1)
+        self.assertIn("always()", pt)
+        self.assertIn("needs.identify.result != 'success'", pt)          # identify falhou -> roda (falha fechada)
         self.assertIn("python3 -m unittest tests.test_orders", ci)
         self.assertIn("python3 -m unittest discover -s tests", ci)
         self.assertNotIn("secrets.", ci)                                   # CI de PR nunca usa segredos
@@ -80,6 +109,7 @@ class TestRealWorkflows(unittest.TestCase):
         self.assertIn("pull-requests: write", pm)
         self.assertNotIn("gh pr merge", pm)
         self.assertIn("ci_identify.py report", pm)
+        self.assertRegex(pm, r"head\.repo\.full_name == github\.repository")   # fork: sem POST (token somente leitura)
 
     def test_openwiki_update_is_draft_restricted_and_does_not_loop(self):
         ow = self.text["openwiki-update.yml"]

@@ -79,6 +79,16 @@ def main():
     for home in state_roots(top):
         if path.parent == home and path.name in STATE_FILES or any(home / n in (path, *path.parents) for n in STATE_DIRS):
             deny("estado da Factory so muda via `python3 factory/factory.py` (nunca Write/Edit)")
+    # Vinculo ao worktree do agente: se o cwd dele esta numa branch de card, o destino TEM de estar dentro desse
+    # checkout (ja com symlinks resolvidos). Caminho absoluto para fora (outro repo, checkout principal, /tmp) e recusado.
+    raw_cwd = inp.get("cwd")
+    if isinstance(raw_cwd, str) and raw_cwd.strip():
+        cwd_top = toplevel(os.path.realpath(raw_cwd))
+        if cwd_top is not None and re.match(r"(?i)^factory/ff-", branch_of(cwd_top)):
+            real_top = Path(os.path.realpath(cwd_top))
+            if real_top != path and real_top not in path.parents:
+                deny(f"escrita fora do worktree do card ({real_top}): destino {path} recusado; "
+                     "um builder so escreve dentro do proprio worktree e das fatias do card")
     if top is None:
         return
     branch = branch_of(top)

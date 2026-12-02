@@ -240,6 +240,22 @@ class TestScopeGuard(Proc):
             rc, _, _ = self.hook("scope_guard.py", {"tool_name": "Write", "tool_input": {"file_path": str(p)}, "cwd": str(self.work)})
             self.assertEqual(rc, 2, str(p))
 
+    def test_card_worktree_cannot_write_outside_itself(self):
+        """Copilot: o contexto do card vinha do destino; cwd de card + caminho absoluto fora do worktree escapava."""
+        def w(target):
+            return self.hook("scope_guard.py", {"tool_name": "Write", "tool_input": {"file_path": str(target)}, "cwd": str(self.work)})[0]
+        outside = Path(tempfile.mkdtemp())                                  # nao e repositorio git
+        other = Path(tempfile.mkdtemp())
+        subprocess.run(["git", "init", "-q", "-b", "main", str(other)], check=True)   # checkout em branch comum
+        self.assertEqual(w(outside / "x.py"), 2)
+        self.assertEqual(w(other / "src/api/orders.py"), 2)
+        link = self.work / "src" / "api"
+        link.mkdir(parents=True)
+        (link / "esc").symlink_to(outside)                                  # symlink dentro do worktree apontando para fora
+        self.assertEqual(w(link / "esc" / "x.py"), 2)
+        self.assertEqual(w(self.work / ".." / outside.name / "y.py"), 2)    # ..
+        self.assertEqual(w(self.work / "src/api/orders.py"), 0)             # dentro da fatia continua permitido
+
     def test_non_card_branch_is_free_outside_state(self):
         other = Path(tempfile.mkdtemp())
         subprocess.run(["git", "init", "-q", "-b", "factory/hardening", str(other)], check=True)

@@ -25,54 +25,120 @@ UNTRUSTED_RE = re.compile(
 FORBIDDEN_RUN_RE = re.compile(r"gh\s+pr\s+(merge|review[^\n]*--approve)|--auto\b|enable-auto-merge|enablePullRequestAutoMerge|--approve\b")
 
 
+BLOCK_KEY_RE = re.compile(r"^(\s*(?:-\s+)*)([\w.\-]+)\s*:\s*[|>][-+0-9]*\s*$")
+RUN_RE = re.compile(r"^(\s*(?:-\s+)*)run:\s*(.*)$")
+
+
+def _cut_comment(line):
+    """Corta `# ...` fora de aspas (um '#' dentro de string nao e comentario)."""
+    quote = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#" and (i == 0 or line[i - 1].isspace()):
+            return line[:i]
+    return line
+
+
 def strip_comments(text):
-    """Comentarios YAML nao sao codigo: `# ...` no inicio da linha ou depois de espaco."""
-    return "\n".join(re.sub(r"(^|\s)#.*$", "", l) for l in text.splitlines())
+    """Remove comentarios YAML, mas preserva escalares de bloco (`run: |`): ali `#` e shell/texto e a expressao
+    `${{ ... }}` e interpolada pelo Actions ANTES do shell, entao precisa continuar visivel ao lint."""
+    out, block_col = [], None
+    for line in text.splitlines():
+        indent = len(line) - len(line.lstrip())
+        if block_col is not None:
+            if not line.strip() or indent > block_col:
+                out.append(line)
+                continue
+            block_col = None
+        line = _cut_comment(line)
+        out.append(line)
+        m = BLOCK_KEY_RE.match(line)
+        if m:
+            block_col = len(m.group(1))
+    return "\n".join(out)
+
+
+def _block_after(lines, i, key_col):
+    """Linhas seguintes (em branco ou mais indentadas que a chave) = corpo do escalar."""
+    body, j = [], i + 1
+    while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) > key_col):
+        body.append(lines[j])
+        j += 1
+    return body, j
+
+
+def _step_bounds(lines, idx):
+    """Passo (`- ...`) que contem a linha idx: de sua linha de hifen ate antes do proximo irmao."""
+    key_col = len(lines[idx]) - len(lines[idx].lstrip())
+    start = idx
+    if lines[idx].lstrip().startswith("- "):
+        hy = key_col
+    else:
+        hy = None
+        for k in range(idx, -1, -1):
+            m = re.match(r"^(\s*)-\s", lines[k])
+            if m and len(m.group(1)) < key_col:
+                start, hy = k, len(m.group(1))
+                break
+        if hy is None:
+            return idx, len(lines)
+    end = idx + 1
+    while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip()) > hy):
+        end += 1
+    return start, end
 
 
 def lint(text, name="workflow"):
     problems = []
     text = strip_comments(text)
     lines = text.splitlines()
-    if re.search(r"^\s*pull_request_target\s*:", text, re.M) or re.search(r"\bpull_request_target\b", text):
+    if re.search(r"\bpull_request_target\b", text):
         problems.append(f"{name}: W3 usa pull_request_target")
     if not re.search(r"^permissions\s*:", text, re.M):
         problems.append(f"{name}: W2 sem `permissions:` no topo")
-    in_run, run_indent = False, 0
     for i, line in enumerate(lines, 1):
         m = USES_RE.match(line)
         if m:
             ref = m.group(1)
             if not ref.startswith("./") and not SHA_RE.search(ref):
                 problems.append(f"{name}:{i}: W1 `uses: {ref}` nao esta fixada em SHA de 40 hex")
-        stripped = line.strip()
-        indent = len(line) - len(line.lstrip())
-        if re.match(r"^\s*-?\s*run:\s*(\||>|[^|>\s])", line) or re.match(r"^\s*-?\s*run:\s*[|>][-+]?\s*$", line):
-            in_run, run_indent = True, indent
-            body = line.split("run:", 1)[1]
-            if UNTRUSTED_RE.search(body):
-                problems.append(f"{name}:{i}: W4 expressao nao confiavel em `run:` (use env:)")
-            if FORBIDDEN_RUN_RE.search(body):
-                problems.append(f"{name}:{i}: W5 merge/aprovacao automatica em `run:`")
-            if re.search(r"run:\s*[^|>\s]", line):
-                in_run = False  # run de uma linha
-            continue
-        if in_run:
-            if stripped and indent <= run_indent:
-                in_run = False
-            else:
-                if UNTRUSTED_RE.search(line):
-                    problems.append(f"{name}:{i}: W4 expressao nao confiavel em `run:` (use env:)")
-                if FORBIDDEN_RUN_RE.search(line):
-                    problems.append(f"{name}:{i}: W5 merge/aprovacao automatica em `run:`")
-    if "create-pull-request" in text:
-        if not re.search(r"^\s*draft:\s*true\s*$", text, re.M):
-            problems.append(f"{name}: W6 create-pull-request sem `draft: true`")
-        m = re.search(r"^\s*add-paths:\s*(.+)$", text, re.M)
+    # W4/W5: o corpo INTEIRO de cada `run:` (bloco ou continuacao), nao linha a linha; o limite do bloco e a coluna
+    # da chave `run` (em `- run: |` o hifen esta duas colunas antes, e `env:` irmao fica na coluna da chave).
+    for idx, line in enumerate(lines):
+        m = RUN_RE.match(line)
         if not m:
-            problems.append(f"{name}: W6 create-pull-request sem `add-paths` restrito")
-        elif ".github" in m.group(1) or m.group(1).strip() in ("*", "."):
-            problems.append(f"{name}: W6 add-paths inclui .github ou tudo")
+            continue
+        key_col = len(m.group(1))
+        rest = m.group(2)
+        body_lines, _ = _block_after(lines, idx, key_col)
+        body = ("" if re.match(r"^[|>][-+0-9]*$", rest.strip()) else rest) + "\n" + "\n".join(body_lines)
+        if UNTRUSTED_RE.search(body):
+            problems.append(f"{name}:{idx + 1}: W4 expressao nao confiavel em `run:` (use env:)")
+        if FORBIDDEN_RUN_RE.search(body):
+            problems.append(f"{name}:{idx + 1}: W5 merge/aprovacao automatica em `run:`")
+    # W6: cada passo create-pull-request precisa de draft: true e add-paths restrito (valor inteiro, inclusive multilinha)
+    for idx, line in enumerate(lines):
+        if not (USES_RE.match(line) and "create-pull-request" in line):
+            continue
+        start, end = _step_bounds(lines, idx)
+        step = lines[start:end]
+        if not any(re.match(r"^\s*draft:\s*true\s*$", l) for l in step):
+            problems.append(f"{name}:{idx + 1}: W6 create-pull-request sem `draft: true`")
+        ap = [k for k, l in enumerate(step) if re.match(r"^\s*add-paths:", l)]
+        if not ap:
+            problems.append(f"{name}:{idx + 1}: W6 create-pull-request sem `add-paths` restrito")
+            continue
+        k = ap[0]
+        mm = re.match(r"^(\s*)add-paths:\s*(.*)$", step[k])
+        value_lines, _ = _block_after(step, k, len(mm.group(1)))
+        value = " ".join([mm.group(2)] + value_lines)
+        tokens = [t for t in re.split(r"[\s,]+", value) if t not in ("", "-", "|", ">", "|-", ">-")]
+        if ".github" in value or not tokens or any(t.strip("\"'") in ("*", ".", "./", "**") for t in tokens):
+            problems.append(f"{name}:{idx + 1}: W6 add-paths inclui .github ou tudo")
     return problems
 
 

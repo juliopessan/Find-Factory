@@ -66,11 +66,8 @@ jobs:
         continue-on-error: true
         run: python3 factory/ci_identify.py wiki-check --root .
 
-      - name: Comentar no PR (com a URL da execucao)
+      - name: Montar o relatorio (URL da execucao)
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           CARD: ${{ steps.id.outputs.card }}
           KINDS: ${{ steps.id.outputs.kinds }}
           R_FACTORY: ${{ steps.factory.outcome }}
@@ -87,7 +84,16 @@ jobs:
             --touches-workflows "$TOUCHES_WORKFLOWS" --touches-agents "$TOUCHES_AGENTS" \
             --wiki-refresh "$WIKI_REFRESH" --run-url "$RUN_URL" > "$RUNNER_TEMP/comment.md"
           cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
-          gh api "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+
+      - name: Publicar o comentario no PR (somente PR do proprio repositorio)
+        # PR vindo de fork recebe GITHUB_TOKEN somente leitura no evento pull_request: o POST daria 403. Nesse caso o
+        # relatorio fica no resumo da execucao (URL acima) e nao se tenta escrever no PR.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
 
       - name: Falhar se alguma verificacao falhou
         env:

@@ -127,7 +127,11 @@ class TestBashGuardMain(HookCase):
 
     def test_denied(self):
         failures = [c for c in self.DENY if self.bash(c, cwd=ROOT) != 2]
-        self.assertEqual(failures, [], f"{len(failures)} comandos deveriam ser bloqueados")
+        why = ""
+        if failures:  # diagnostico: mostra rc/stderr do primeiro que passou (ajuda a depurar por plataforma)
+            rc, out, err = self.run_hook("bash_guard.py", {"tool_input": {"command": failures[0]}, "cwd": str(ROOT)})
+            why = f" | primeiro: {failures[0]!r} rc={rc} out={out[:200]!r} err={err[-400:]!r}"
+        self.assertEqual(failures, [], f"{len(failures)} comandos deveriam ser bloqueados{why}")
 
     def test_allowed(self):
         failures = []

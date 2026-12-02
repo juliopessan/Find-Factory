@@ -9,10 +9,15 @@ document.getElementById("filtro").addEventListener("submit", async (e) => {
     let msg = "";
     try { msg = (await r.json()).erro || ""; } catch (_) { /* corpo nao-JSON */ }
     erro.textContent = msg ? "Filtro invalido: " + msg : "Filtro invalido";
-    lista.innerHTML = "";
+    lista.replaceChildren();
     return;
   }
   erro.textContent = "";
   const { pedidos } = await r.json();
-  lista.innerHTML = pedidos.map(p => `<li>#${p.id} ${p.cliente} - ${p.criado_em}</li>`).join("");
+  lista.replaceChildren();
+  for (const p of pedidos) {
+    const li = document.createElement("li");
+    li.textContent = `#${p.id} ${p.cliente} - ${p.criado_em}`;
+    lista.appendChild(li);
+  }
 });

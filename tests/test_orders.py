@@ -46,6 +46,26 @@ class TestOrders(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([o["id"] for o in body["pedidos"]], [1])
 
+    def test_inicio_igual_fim_com_data_hora_identica(self):
+        status, body = list_orders({"inicio": "2026-12-01T14:40:00", "fim": "2026-12-01T14:40:00"})
+        self.assertEqual(status, 200)
+        self.assertEqual([o["id"] for o in body["pedidos"]], [2])
+
+    def test_fim_anterior_ao_inicio_no_mesmo_dia_com_data_hora(self):
+        status, body = list_orders({"inicio": "2026-12-01T12:00:00", "fim": "2026-12-01T10:00:00"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["erro"], "fim anterior ao inicio")
+
+    def test_data_impossivel_no_inicio_devolve_400(self):
+        status, body = list_orders({"inicio": "2026-13-45"})
+        self.assertEqual(status, 400)
+        self.assertIn("erro", body)
+
+    def test_data_hora_malformada_no_fim_devolve_400(self):
+        status, body = list_orders({"fim": "2026-12-01Tabc"})
+        self.assertEqual(status, 400)
+        self.assertIn("erro", body)
+
 
 if __name__ == "__main__":
     unittest.main()

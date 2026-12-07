@@ -235,6 +235,9 @@ python3 factory/factory.py verify-trail    # confere a cadeia; use --anchor <has
 | `/factory-status` | quadro, gates pendentes, trilha e paralelismo |
 | `python3 factory/factory.py board` / `stats` | quadro e telemetria |
 | `python3 -m unittest discover -s tests` | valida as travas |
+| `python3 factory/factory.py followups` | pendências que só se verificam fora da Factory (stg, chave real) |
+| `python3 factory/factory.py replan <id> --reason "..."` | fatia faltando depois do gate 1: volta a `ready` e pede o gate de novo |
+| `gh pr list --state merged --json number,title,headRefName,headRefOid,baseRefName,mergeCommit,mergedAt \| python3 factory/audit_merged.py --target origin/<branch>` | acha PR mesclado que nunca chegou à branch de integração |
 
 ### Usar no seu próprio produto
 

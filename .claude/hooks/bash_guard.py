@@ -9,8 +9,10 @@ Dois modos:
   * PRINCIPAL (sessao do orquestrador/humano): lista negra por tokens. E um cinto de seguranca contra
     erro e prompt injection, NAO uma sandbox: `python3 -c`, scripts externos e geracao dinamica de
     comandos continuam possiveis (documentado em docs/specs/factory-spec.md).
-  * ESTRITO (subagentes: qa, security, docs, pr-review, integrations, ...): LISTA DE PERMISSAO.
+  * ESTRITO (subagentes: qa, security, docs, pr-review, integrations, builder, ...): LISTA DE PERMISSAO.
     Revisores so leem; so `pr-review` comenta e so `integrations` abre issue/work item/PR em rascunho.
+    So o `builder` roda verificacao local (tsc --noEmit, vitest run, jest, pytest, unittest), sem watch,
+    sem gravar arquivo e sem instalar pacote. O resultado continua sendo dele, nao evidencia de execucao.
     Detecta subagente por `agent_id` no payload (ou FACTORY_BASH_MODE=strict).
 
 Falha FECHADA: qualquer erro inesperado aqui bloqueia o comando (exit 2).
@@ -552,6 +554,47 @@ GH_ROLE_EXTRA = {"pr-review": {("pr", "comment")},
                  "integrations": {("pr", "comment"), ("issue", "create"), ("issue", "comment"), ("issue", "edit"),
                                   ("pr", "create")}}
 FACTORY_READ_SUBS = {"show", "board", "stats", "verify-trail", "scope-check"}
+# Verificacao local do builder: so o executavel e as opcoes abaixo. Nada de script de package.json (codigo arbitrario),
+# nada de watch (trava o agente), nada que grave arquivo fora do que o proprio teste faz.
+BUILDER_RUNNERS = {"tsc", "vitest", "jest"}
+BUILDER_DENY_OPTS = re.compile(r"^(--watch(all)?|-w|--ui|--open|--outputfile|--outfile|--out-?dir|--declarationdir|"
+                               r"--build|-b|--init|--update(snapshot)?|-u|--generateconfig|--reporter-options|--config-loader|"
+                               r"--require|-r|--import|--loader|--experimental-loader|--inspect(-brk)?|--api)(=.*)?$", re.I)
+
+
+def builder_runner_error(argv):
+    """None se `argv` for uma verificacao local permitida ao builder; senao a mensagem de recusa."""
+    name, args = posixpath.basename(argv[0]), list(argv[1:])
+    if name in ("python3", "python"):
+        if len(args) >= 2 and args[0] == "-m" and args[1] in ("pytest", "unittest"):
+            if any(a in ("-c", "--pdb", "--trace") or a.startswith(("--pdbcls", "-p")) for a in args[2:]):
+                return "python -m pytest/unittest sem -c, -p, --pdb ou --trace"
+            return None
+        return "python do builder so como `python3 -m pytest|unittest ...`"
+    if name == "npx":
+        while args and args[0] in ("--no-install", "--no", "--offline"):
+            args = args[1:]
+        if args and args[0] in ("-y", "--yes", "-p", "--package") or not args:
+            return "npx do builder sem instalar pacote: use `npx [--no-install] tsc|vitest|jest ...`"
+    elif name == "pnpm":
+        if not (args and args[0] == "exec"):
+            return "pnpm do builder so como `pnpm exec tsc|vitest|jest ...` (scripts do package.json sao codigo arbitrario)"
+        args = args[1:]
+    else:
+        return f"comando '{name}' fora da lista do builder"
+    tool, rest = (args[0], args[1:]) if args else ("", [])
+    if tool not in BUILDER_RUNNERS:
+        return f"executavel '{tool}' fora da lista do builder ({sorted(BUILDER_RUNNERS)})"
+    bad = [o for o in rest if BUILDER_DENY_OPTS.match(o)]
+    if bad:
+        return f"opcao nao permitida ao builder: {bad[0]}"
+    if tool == "tsc" and "--noEmit" not in rest:
+        return "tsc do builder so com --noEmit"
+    if tool == "vitest" and not (rest[:1] == ["run"] or "--run" in rest):
+        return "vitest do builder so como `vitest run` ou `vitest --run` (sem watch)"
+    return None
+
+
 BRANCH_WRITE = {"-d", "-D", "-m", "-M", "-c", "-C", "-f", "--force", "--delete", "--move", "--copy", "-u",
                 "--set-upstream-to", "--unset-upstream", "--edit-description"}
 
@@ -605,6 +648,11 @@ def strict_check(segs, ctx, text):
             t = [a.casefold() for a in args[:3]]
             if not (role == "integrations" and t[:2] == ["boards", "work-item"] and t[2:3] and t[2] in ("create", "show")):
                 strict_fail("az so para `az boards work-item create|show` e so no papel integrations", role)
+        elif role == "builder" and name in ("npx", "pnpm", "python3", "python") and not (
+                name.startswith("python") and any(a.endswith("factory/factory.py") for a in args)):
+            err = builder_runner_error(argv)
+            if err:
+                strict_fail(err, role)
         elif name in ("python3", "python"):
             clean, skip = [], False
             for a in args:
@@ -707,7 +755,7 @@ def main():
         deny("segredo detectado no comando")
     agent_type = inp.get("agent_type") or inp.get("subagent_type") or ""
     strict = (bool(inp.get("agent_id")) and agent_type != "chief-of-staff") or os.environ.get("FACTORY_BASH_MODE") == "strict"
-    role = agent_type if agent_type in ("pr-review", "integrations") else "read"
+    role = agent_type if agent_type in ("pr-review", "integrations", "builder") else "read"
     cwd = Path(inp["cwd"]) if inp.get("cwd") else Path.cwd()
     analyze(cmd, Ctx(cwd, strict=strict, role=role))
 

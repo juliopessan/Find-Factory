@@ -167,7 +167,12 @@ def _read(root, rel):
 
 
 def resolve_evidence(root, spec):
-    """Converte uma forma simbolica em `repo://caminho#La-Lb` calculado do codigo (nunca digitado)."""
+    """Converte uma forma simbolica em `repo://caminho#La-Lb` calculado do codigo (nunca digitado).
+    Aceita tambem o objeto `{"resource": "..."}` (formato da saida do OpenWiki), erro comum de agente."""
+    if isinstance(spec, dict) and set(spec) <= {"resource", "version"} and isinstance(spec.get("resource"), str):
+        spec = spec["resource"]
+    if not isinstance(spec, str):
+        raise DriverError(f"evidencia deve ser texto (ou {{\"resource\": texto}}): {spec!r}")
     if spec.startswith("repo://"):
         if not re.fullmatch(r"repo://[^#\s]+(#L\d+-L\d+)?", spec):
             raise DriverError(f"evidencia mal formada: {spec}")
@@ -190,9 +195,14 @@ def resolve_evidence(root, spec):
         if not nth.isdigit():
             needle, nth = arg, "1"
         idx = [i for i, l in enumerate(lines, 1) if needle in l]
-        if len(idx) < int(nth):
-            raise DriverError(f"trecho nao encontrado em {rel}: {needle!r}")
-        a = b = idx[int(nth) - 1]
+        n = int(nth)
+        if 1 <= n <= len(idx):
+            a = b = idx[n - 1]                      # N = N-esima ocorrencia do trecho (forma canonica)
+        elif n in idx:
+            a = b = n                               # N = numero da linha que contem o trecho (erro comum, sem ambiguidade)
+        else:
+            raise DriverError(f"trecho nao encontrado em {rel}: {needle!r}"
+                              + (f" (ha {len(idx)} ocorrencia(s); N={n} nao e ocorrencia nem linha que o contem)" if idx else ""))
     elif kind == "lines":
         m = re.fullmatch(r"(\d+)-(\d+)", arg)
         if not m or int(m.group(1)) > int(m.group(2)) or int(m.group(2)) > len(lines):
@@ -317,13 +327,19 @@ def run_lifecycle(root, spec, mode="init", language=None, keep_setup=False, dry_
             return report
         rid = b["runId"]
         report["runId"] = rid
+        pages = spec.get("pages", {})
+        # Falha cedo e com a lista COMPLETA: toda pagina com Claim pedindo atencao precisa de decisao no spec.
+        issue_pages = sorted({str(x).lstrip("/") for x in (b.get("claimIssuePages") or [])})
+        missing = [x for x in issue_pages if x not in pages]
+        if missing:
+            raise DriverError(f"o update tem {len(missing)} pagina(s) com Claims pedindo atencao que o spec nao cobre: {missing}. "
+                              "Adicione cada uma em `pages` (confirm/revise/retract) e rode de novo; o run permanece retomavel")
         if b.get("phase") == "planning":
             plan = {"runId": rid, "pages": [{k: v for k, v in p.items() if k in ("path", "title", "purpose", "seedPaths", "relatedPages", "instructions")}
                                             for p in spec["plan"]]}
             r = s.tool("openwiki_submit_plan", plan)
             if r.get("_isError"):
                 raise DriverError(f"openwiki_submit_plan: {r.get('_text')}")
-        pages = spec.get("pages", {})
         while True:
             n = s.tool("openwiki_next_page", {"runId": rid})
             if n.get("_isError"):

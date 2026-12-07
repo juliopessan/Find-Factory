@@ -6,7 +6,8 @@ sem Node nem OpenWiki. Imita de proposito os comportamentos que importam:
   * o idioma de um run interrompido e fixo (conflict);
   * `submit_page` exige que o arquivo da pagina exista e que a evidencia seja `repo://caminho#La-Lb` (literal);
   * `finish` recusa se ha pagina pendente.
-Variaveis: FAKE_NOOP=1 (update limpo), FAKE_STALE=1 (Claims existentes pedem atencao), FAKE_NO_SETUP=1 (sem efeitos colaterais).
+Variaveis: FAKE_NOOP=1 (update limpo), FAKE_STALE=1 (Claims existentes pedem atencao), FAKE_NO_SETUP=1 (sem efeitos colaterais),
+FAKE_ISSUE_PAGES=a.md,b.md (paginas com Claims pedindo atencao no begin).
 """
 import json
 import os
@@ -71,7 +72,9 @@ def call(name, a):
             return {"status": "noop"}, False
         ACTIVE = {"runId": str(uuid.uuid4()), "mode": a["mode"], "phase": "planning", "language": a.get("language", "en"), "pages": [], "done": []}
         save(ACTIVE)
-        return {"status": "active", "runId": ACTIVE["runId"], "mode": a["mode"], "phase": "planning", "resumed": False, "language": ACTIVE["language"]}, False
+        issue_pages = [x for x in os.environ.get("FAKE_ISSUE_PAGES", "").split(",") if x]
+        return {"status": "active", "runId": ACTIVE["runId"], "mode": a["mode"], "phase": "planning", "resumed": False,
+                "language": ACTIVE["language"], "claimIssuePages": ["/" + x for x in issue_pages]}, False
     if name in ("openwiki_search", "openwiki_read"):
         return {"results": [{"kind": "section", "ref": ["openwiki/quickstart.md#quickstart"], "content": "fake"}]}, False
     if ACTIVE is None or ACTIVE["runId"] != a.get("runId"):

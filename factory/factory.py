@@ -143,12 +143,22 @@ def is_url(ref):
     return u.scheme in ("http", "https") and bool(u.hostname)
 
 
+# Segmento de rota dinamica do Next.js: [param], [...param] ou [[...param]].
+# Colchete fora desse formato continua invalido (pode ser classe de glob).
+_NEXT_DYNAMIC_SEGMENT = re.compile(r"\[(\.\.\.)?[a-z][a-z0-9_]*\]|\[\[\.\.\.[a-z][a-z0-9_]*\]\]")
+
+
 def canon(path):
-    """Caminho canonico (posix, casefold, sem '..'/absoluto/glob). None = invalido."""
+    """Caminho canonico (posix, casefold, sem '..'/absoluto/glob). None = invalido.
+    Colchetes so valem como segmento inteiro de rota dinamica do Next.js (Find-Factory#17)."""
     if not isinstance(path, str):
         return None
     p = unicodedata.normalize("NFKC", path).strip().replace("\\", "/").casefold()
-    if not p or p.startswith(("/", "~")) or re.search(r"[*?\[\]{}\x00-\x1f:]", p):
+    if not p or p.startswith(("/", "~")) or re.search(r"[*?{}\x00-\x1f:]", p):
+        return None
+    if ("[" in p or "]" in p) and not all(
+        _NEXT_DYNAMIC_SEGMENT.fullmatch(seg) for seg in p.split("/") if "[" in seg or "]" in seg
+    ):
         return None
     n = posixpath.normpath(p)
     if n in (".", "") or n == ".." or n.startswith("../") or ".." in n.split("/"):
@@ -443,7 +453,8 @@ def cmd_open(a):
     card = {"id": next_id(), "title": a.title, "request": a.request,
             "criteria": a.criterion or [], "column": "backlog", "slices": [],
             "gates": {g: "pending" for g in GATES}, "evidence": [], "attempts": 0,
-            "delivery": [], "outcome": None, "blocked_reason": None, "created": now()}
+            "delivery": [], "outcome": None, "blocked_reason": None, "created": now(),
+            "issues": sorted({n for n in (a.issue or []) if n > 0}), "followups": []}
     save(card)
     trail(card["id"], a.actor, "opened", a.title)
     print(card["id"])
@@ -500,12 +511,37 @@ def cmd_gate(a):
         print(block(c, a.by, f"gate {a.name} recusado"))
     else:
         print(c["gates"][a.name])
+        if a.name == "release" and c["gates"][a.name] == "approved":
+            # merge fora da branch padrao (ex.: develop) nao fecha a issue pelo "Closes #N" do PR
+            for n in c.get("issues", []):
+                print(f"issue #{n} ligada: feche com comentario citando a entrega (o merge em branch nao padrao nao fecha sozinho)")
+            for i, f in enumerate(c.get("followups", []), 1):
+                if f["status"] == "open":
+                    print(f"followup {i} aberto: {f['text']}")
+
+
+def cmd_replan(a):
+    """Fatia faltando depois do gate 1: o card volta para 'ready' e o gate implementation
+    precisa de nova decisao humana. Nada do que ja foi feito no worktree e apagado."""
+    c = load(a.id)
+    require_mutable(c)
+    if c["column"] not in ("build", "qa"):
+        raise FactoryError("replan so vale para card em 'build' ou 'qa' (em 'ready' use plan)")
+    if not a.reason or not a.reason.strip():
+        raise FactoryError("replan exige --reason (o que faltou no plano)")
+    src = c["column"]
+    c["column"] = "ready"
+    c["gates"]["implementation"] = "pending"
+    c.setdefault("replans", []).append({"from": src, "reason": a.reason.strip(), "slices": c["slices"], "ts": now()})
+    save(c)
+    trail(a.id, a.actor, "replan", f"{src}->ready: {a.reason.strip()}")
+    print("ready: suspenda e peca de novo o gate implementation, depois rode plan com as fatias completas")
 
 
 def cmd_plan(a):
     c = load(a.id)
     if c["column"] != "ready":
-        raise FactoryError("plano so se define com o card em 'ready' (replanejar exige novo card/gate)")
+        raise FactoryError("plano so se define com o card em 'ready' (fatia faltando depois do gate 1: use replan)")
     if c["gates"]["implementation"] != "approved":
         raise FactoryError("plano exige gate implementation aprovado")
     slices = []
@@ -627,6 +663,54 @@ def cmd_move(a):
     print(dst)
 
 
+def cmd_followup(a):
+    """Pendencia que o card nao conseguiu verificar (ex.: so no stg, com chave real). Fica no card e
+    aparece em `followups`, mesmo depois do 'done', ate alguem marcar como feita."""
+    c = load(a.id)
+    items = c.setdefault("followups", [])
+    if a.add:
+        text = a.add.strip()
+        if not text:
+            raise FactoryError("followup vazio")
+        if STRONG_SECRET_RE.search(text):
+            raise FactoryError("segredo detectado no followup")
+        items.append({"text": text, "status": "open", "ts": now()})
+        save(c)
+        trail(a.id, a.actor, "followup_add", text[:200])
+        print(f"followup {len(items)} aberto")
+    elif a.done is not None:
+        if not (1 <= a.done <= len(items)) or items[a.done - 1]["status"] != "open":
+            raise FactoryError(f"followup {a.done} inexistente ou ja fechado")
+        if not a.by or not is_human(a.by):
+            raise FactoryError("fechar followup exige humano identificado (--by): e verificacao fora da Factory")
+        items[a.done - 1].update({"status": "done", "by": a.by, "closed": now(), "note": (a.note or "").strip()})
+        save(c)
+        trail(a.id, a.by, "followup_done", f"{a.done}: {items[a.done - 1]['text'][:160]}")
+        print(f"followup {a.done} fechado")
+    else:
+        print(json.dumps(items, ensure_ascii=False, indent=1))
+
+
+def cmd_followups(a):
+    out = [{"card": c["id"], "n": i, "text": f["text"], "column": c["column"]}
+           for c in all_cards() for i, f in enumerate(c.get("followups", []), 1) if f["status"] == "open"]
+    print(json.dumps(out, ensure_ascii=False, indent=1) if a.json else
+          "\n".join(f'{o["card"]} #{o["n"]} ({o["column"]}): {o["text"]}' for o in out) or "nenhum followup aberto")
+
+
+def cmd_link_issue(a):
+    c = load(a.id)
+    require_mutable(c)
+    issues = c.setdefault("issues", [])
+    if a.issue <= 0:
+        raise FactoryError("numero de issue invalido")
+    if a.issue not in issues:
+        issues.append(a.issue)
+        save(c)
+        trail(a.id, a.actor, "issue_linked", f"#{a.issue}")
+    print(" ".join(f"#{n}" for n in issues))
+
+
 def docs_gate(c):
     """docs_after_qa: o agente de docs (OpenWiki) atua DEPOIS do QA e antes da revisao."""
     if not config()["docs_after_qa"]:
@@ -736,7 +820,10 @@ def cmd_report(a):
           for e in c["evidence"]] or ["- (nenhuma)"]
     deliveries = [f'- {d["kind"]}: {d["url"]}' for d in c["delivery"]] or ["- (nenhuma)"]
     L += ["", "## Gates", *[f"- {g}: {s}" for g, s in c["gates"].items()], "", "## Entrega",
-          *deliveries, "", f'## Desfecho\n{c["outcome"] or c["column"]}']
+          *deliveries, "", "## Issues", *([f"- #{n}" for n in c.get("issues", [])] or ["- (nenhuma)"]),
+          "", "## Pendencias fora da Factory (followups)",
+          *([f'- [{"x" if f["status"] == "done" else " "}] {f["text"]}' for f in c.get("followups", [])] or ["- (nenhuma)"]),
+          "", f'## Desfecho\n{c["outcome"] or c["column"]}']
     if c["outcome"] == "aceito-com-ressalvas":
         L.append("\nRessalva: o release foi aceito; testes do produto continuam com quem opera o repositorio.")
     if c["blocked_reason"]:
@@ -771,12 +858,16 @@ def build_parser():
 
     idarg = (("id",), {})
     add("open", cmd_open, (("--title",), {"required": True}), (("--request",), {"required": True}),
-        (("--criterion",), {"action": "append"}))
+        (("--criterion",), {"action": "append"}), (("--issue",), {"action": "append", "type": int}))
     add("triage", cmd_triage, idarg)
     add("spec", cmd_spec, idarg, (("--text",), {"required": True}))
     add("gate", cmd_gate, idarg, (("name",), {}), (("action",), {"choices": ["suspend", "approve", "refuse"]}),
         (("--by",), {}))
     add("plan", cmd_plan, idarg, (("--slice",), {"action": "append", "required": True}))
+    add("replan", cmd_replan, idarg, (("--reason",), {"required": True}))
+    add("followup", cmd_followup, idarg, (("--add",), {}), (("--done",), {"type": int}), (("--by",), {}), (("--note",), {}))
+    add("followups", cmd_followups, (("--json",), {"action": "store_true"}))
+    add("link-issue", cmd_link_issue, idarg, (("--issue",), {"type": int, "required": True}))
     add("evidence", cmd_evidence, idarg, (("--check",), {"required": True}), (("--status",), {"required": True}),
         (("--note",), {}), (("--ref",), {}), (("--kind",), {"default": "read"}))
     add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}))

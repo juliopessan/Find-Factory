@@ -11,6 +11,8 @@ stateDiagram-v2
     backlog --> ready: triage (criterio observavel)
     backlog --> blocked: vago / segredo / force-push
     ready --> build: gate implementation aprovado + plano disjunto
+    build --> ready: replan (fatia faltando; gate implementation volta a pendente)
+    qa --> ready: replan
     ready --> blocked: gate recusado / fatias sobrepostas
     build --> qa: builder entregou (escopo conferido)
     qa --> review: evidencia + docs (OpenWiki) apos o QA
@@ -23,6 +25,18 @@ stateDiagram-v2
 ```
 
 Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acompanhamento e entrega; **nunca** um merge), `release` (fecha o card).
+
+### Ajustes da retrospectiva de 07/12/2026 (68 cards num projeto real)
+
+| Problema observado | Ajuste |
+|---|---|
+| Fatia esquecida depois do gate 1 virava card de remendo | `architect` mapeia as fatias **antes** do gate 1 (chief-of-staff). Se ainda faltar: `replan <id> --reason`, que devolve o card a `ready` e exige nova decisao humana no gate `implementation`. O historico das fatias fica em `replans`. |
+| Rotas dinamicas do Next.js (`[locale]`, `[...slug]`) recusadas nas fatias (#17) | `canon` aceita colchete so como segmento inteiro de rota dinamica; glob (`[abc]x`, `*`, `{a,b}`) continua invalido. |
+| Verificacao so possivel no stg (chave real, tela sem dados) ficava so no texto do PR | `followup <id> --add` antes do `done`; `followups` lista as abertas de todos os cards; so humano fecha (`--done N --by`). Vale mesmo com o card em `done`. |
+| `Closes #N` nao fecha issue quando o merge vai para branch que nao e a padrao | `open --issue N` / `link-issue`; o gate `release` aprovado lista as issues ligadas e os followups abertos. |
+| PR mesclado dentro de uma branch que ja tinha ido para o alvo ficou perdido sem ninguem ver | `factory/audit_merged.py --target <branch>` (le o JSON do `gh pr list --state merged`, so leitura do git): lista PR cuja cabeca e commit de merge nao estao no alvo. |
+| Builder sem shell: cada erro de tipo ou teste voltava uma rodada | Papel `builder` no `bash_guard` estrito: so `tsc --noEmit`, `vitest run`, `jest`, `pytest`/`unittest`, via `npx`/`pnpm exec`/`python3 -m`, sem watch, sem instalar pacote, sem script do `package.json`, sem gravar arquivo. O que ele roda **nao** e evidencia: `product-tests` segue `NOT_RUN` ate CI ou execucao observada. |
+| Driver do OpenWiki: evidencia como objeto, numero da linha no lugar da ocorrencia, paginas afetadas descobertas uma por rodada | `resolve_evidence` aceita `{"resource": ...}` e, quando N nao e ocorrencia mas e a linha que contem o trecho, usa a linha. No `update`, as `claimIssuePages` do begin sao conferidas antes de gerar qualquer pagina e a falha lista **todas** as que faltam no spec (run retomavel). |
 
 ## Onde cada invariante e aplicada
 
@@ -61,8 +75,8 @@ Desfecho (calculado, nunca digitado):
 | **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** A Factory nao consegue consultar nem alterar isso. | Precisa ser ligada por voce (README, passo "Proteja a main"). |
 | `ask` em `gate approve/refuse` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar a decisao de um gate. | Depende de a permissao `ask` nao ter sido removida. |
 | CLI `factory.py` | Regras de estado, evidencia, escopo, trilha encadeada (HMAC se `FACTORY_TRAIL_KEY`). | `--actor` e declarativo; sem a `tools` do agente, qualquer processo local pode chamar o CLI. |
-| `tools` de cada agente (frontmatter) | Builder nao tem Bash; reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
-| `bash_guard` **estrito** (subagentes) | Lista de permissao: leitores so leem; `pr-review` so comenta; `integrations` so abre issue/work item/PR em rascunho. | Depende de o hook receber `agent_id` do subagente (ou `FACTORY_BASH_MODE=strict`). |
+| `tools` de cada agente (frontmatter) | Builder tem Bash so para verificacao local (lista do `bash_guard` estrito, papel `builder`); reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
+| `bash_guard` **estrito** (subagentes) | Lista de permissao: leitores so leem; `pr-review` so comenta; `integrations` so abre issue/work item/PR em rascunho; `builder` so roda verificacao local (sem watch, sem instalar pacote, sem script do `package.json`). | Rodar teste e executar codigo do proprio worktree: o builder pode escrever um teste que faz qualquer coisa que o processo do teste puder. O limite e o worktree isolado e a revisao humana, nao o hook. | Depende de o hook receber `agent_id` do subagente (ou `FACTORY_BASH_MODE=strict`). |
 | `bash_guard` **principal** (sessao do orquestrador/humano) | Cinto de seguranca por tokens contra erro e prompt injection: aspas, escapes, variaveis atribuidas antes, `sh -c`, `eval`, `find -exec`, flags combinadas de push, endpoints `gh api`. | **Nao e sandbox**: `python3 -c`, scripts externos, `$(...)` no lugar do executavel sao bloqueados quando detectados, mas codigo arbitrario via interpretador continua possivel. |
 | `scope_guard` | Em branch de card so se escreve nas fatias certas, na coluna certa; estado da Factory nunca por Write/Edit; falha fechada. | Escrita por shell nao passa por ele (por isso o builder nao tem Bash). |
 

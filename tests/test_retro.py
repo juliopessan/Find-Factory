@@ -197,6 +197,9 @@ class TestAuditMerged(unittest.TestCase):
         r = run(bad, "--target", "main")
         self.assertEqual(r.returncode, 1)
         self.assertIn("#30", r.stdout)
+        r = run(bad, "--target", "main", "--ignore", "30")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("ignorado", r.stdout)
         self.assertEqual(run("nao e json", "--target", "main").returncode, 2)
         self.assertEqual(run(ok, "--target", "nao-existe").returncode, 2)
 

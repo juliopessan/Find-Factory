@@ -14,6 +14,9 @@ Uso (o gh e chamado por quem roda, nunca por este script):
     gh pr list --state merged --limit 300 --json number,title,headRefName,headRefOid,baseRefName,mergeCommit,mergedAt \\
       | python3 factory/audit_merged.py --target origin/develop [--json]
 
+PR ja tratado por outro caminho (ex.: conteudo resgatado em commit novo) sai com `--ignore N`
+(repetivel); ele aparece como "ignorado" no relatorio, para nao sumir de vista.
+
 Codigo de saida: 0 sem achados, 1 com PRs possivelmente perdidos, 2 entrada ou repositorio invalidos.
 Somente biblioteca padrao; nao grava nada, nao chama rede.
 """
@@ -61,6 +64,8 @@ def main(argv=None):
     ap.add_argument("--target", required=True, help="branch que deveria conter todo PR mesclado (ex.: origin/develop)")
     ap.add_argument("--repo", default=None, help="diretorio do repositorio (padrao: diretorio atual)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--ignore", type=int, action="append", default=[],
+                    help="numero de PR ja tratado por outro caminho (repetivel)")
     a = ap.parse_args(argv)
     if git("rev-parse", "--verify", "-q", a.target, cwd=a.repo).returncode != 0:
         print(f"ERRO: alvo {a.target!r} nao existe neste repositorio (rode git fetch)", file=sys.stderr)
@@ -73,8 +78,11 @@ def main(argv=None):
         print(f"ERRO: entrada invalida: {e}", file=sys.stderr)
         return 2
     lost, unknown = audit(prs, a.target, a.repo)
+    ignored = [p for p in lost if p.get("number") in set(a.ignore)]
+    lost = [p for p in lost if p.get("number") not in set(a.ignore)]
     if a.json:
-        print(json.dumps({"target": a.target, "checked": len(prs), "lost": lost, "unknown": unknown}, ensure_ascii=False, indent=1))
+        print(json.dumps({"target": a.target, "checked": len(prs), "lost": lost, "unknown": unknown, "ignored": ignored},
+                         ensure_ascii=False, indent=1))
     else:
         print(f"{len(prs)} PR(s) mesclado(s) conferido(s) contra {a.target}")
         for p in lost:
@@ -82,6 +90,8 @@ def main(argv=None):
                   f"(mesclado em {p.get('baseRefName')!r}, cabeca {(p.get('headRefOid') or '')[:8]}) nao esta em {a.target}")
         for p in unknown:
             print(f"SEM DADOS: #{p.get('number')} commits ausentes do clone local (git fetch?)")
+        for p in ignored:
+            print(f"ignorado (--ignore): #{p.get('number')} {p.get('title', '')!r}")
         if not lost and not unknown:
             print("nenhum PR perdido")
     return 1 if lost else 0

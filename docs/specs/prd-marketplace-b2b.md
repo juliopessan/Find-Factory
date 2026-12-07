@@ -1,4 +1,4 @@
-# PRD — Marketplace B2B FIND sobre Mercur
+# PRD Template
 
 > **SPEC-base de todo desenvolvimento.** Padrão inicial: cada feature daqui vira card da Find Factory pelo template
 > [`templates/feature.md`](templates/feature.md). Origem: workshop "Mercur Marketplace B2B" (FIND, 02/12/2026).

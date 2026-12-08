@@ -32,10 +32,6 @@ index 068758b..232a3df 100644
  
  ## Contrato de saida (obrigatorio)
  Termine SEMPRE com um unico bloco ```json valido conforme `docs/specs/agent-report.schema.json`, com `"role": "pr-review"` e o `card` recebido.
-diff --git a/b/.claude/hooks/__pycache__/bash_guard.cpython-313.pyc b/b/.claude/hooks/__pycache__/bash_guard.cpython-313.pyc
-new file mode 100644
-index 0000000..8a959d0
-Binary files /dev/null and b/b/.claude/hooks/__pycache__/bash_guard.cpython-313.pyc differ
 diff --git a/.claude/hooks/bash_guard.py b/.claude/hooks/bash_guard.py
 index 9ec7adc..9d490e7 100644
 --- a/.claude/hooks/bash_guard.py
@@ -98,10 +94,6 @@ index 9ec7adc..9d490e7 100644
      strict_fail("ocr so permite `ocr delegate preview` e `ocr delegate rule <arquivos>`", role)
  
  
-diff --git a/b/factory/__pycache__/factory.cpython-313.pyc b/b/factory/__pycache__/factory.cpython-313.pyc
-new file mode 100644
-index 0000000..bca0b43
-Binary files /dev/null and b/b/factory/__pycache__/factory.cpython-313.pyc differ
 diff --git a/factory/config.json b/factory/config.json
 index c30ee09..24d51a5 100644
 --- a/factory/config.json
@@ -260,11 +252,7 @@ index 7ace2cd..776a277 100644
      c = load(card_id)
      require_mutable(c)
      role = report["role"]
-diff --git a/b/tests/__pycache__/test_hardening_ocr_diff.cpython-313.pyc b/b/tests/__pycache__/test_hardening_ocr_diff.cpython-313.pyc
-new file mode 100644
-index 0000000..56313a7
-Binary files /dev/null and b/b/tests/__pycache__/test_hardening_ocr_diff.cpython-313.pyc differ
-diff --git a/b/tests/test_hardening_ocr_diff.py b/b/tests/test_hardening_ocr_diff.py
+diff --git a/tests/test_hardening_ocr_diff.py b/tests/test_hardening_ocr_diff.py
 new file mode 100644
 index 0000000..a45f316
 --- /dev/null

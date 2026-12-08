@@ -644,6 +644,8 @@ def strict_check(segs, ctx, text):
             strict_git(argv, role)
         elif name == "gh":
             strict_gh(argv, role)
+        elif name == "ocr":
+            strict_ocr(args, role)
         elif name == "az":
             t = [a.casefold() for a in args[:3]]
             if not (role == "integrations" and t[:2] == ["boards", "work-item"] and t[2:3] and t[2] in ("create", "show")):
@@ -668,6 +670,23 @@ def strict_check(segs, ctx, text):
                 strict_fail("python so para `python3 factory/factory.py <show|board|stats|verify-trail|scope-check>`", role)
         else:
             strict_fail(f"comando '{name}' fora da lista de permissao do papel", role)
+
+
+def strict_ocr(args, role):
+    """`ocr` (open-code-review) so em modo delegacao e so para pr-review (FF-001): `ocr delegate preview`
+    (sem opcoes) e `ocr delegate rule <arquivo>...`. review/scan (modo nativo: chave de modelo e codigo enviado
+    a terceiros), config, session e qualquer opcao de saida (--output) ficam negados."""
+    if role != "pr-review":
+        strict_fail("ocr so e permitido ao papel pr-review", role)
+    if args[:2] == ["delegate", "preview"] and len(args) == 2:
+        return
+    if args[:2] == ["delegate", "rule"] and len(args) >= 3:
+        files = args[2:]
+        if all(not a.startswith("-") and not a.startswith("/") and ".." not in Path(a).parts
+               and not dynamic(a) and not SENSITIVE_READ_RE.search(a) for a in files):
+            return
+        strict_fail("ocr delegate rule so aceita caminhos relativos do repositorio (sem opcoes, '..' ou arquivo sensivel)", role)
+    strict_fail("ocr so permite `ocr delegate preview` e `ocr delegate rule <arquivos>`", role)
 
 
 def strict_git(argv, role):

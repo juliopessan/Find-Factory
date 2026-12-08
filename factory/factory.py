@@ -403,6 +403,10 @@ def validate_report(card_id, report):
     need(isinstance(findings, list) and all(isinstance(f, dict) for f in findings), "findings deve ser lista de objetos")
     need(all(isinstance(f.get(k, ""), str) for f in findings for k in ("severity", "where", "text")),
          "campos de findings devem ser texto")
+    reviewed = report.get("files_reviewed")
+    need(reviewed is None or (role == "pr-review" and isinstance(reviewed, list)
+                              and all(isinstance(x, str) for x in reviewed)),
+         "files_reviewed so vale para pr-review (lista de texto)")
     files = report.get("files_changed")
     if role == "builder":
         need(isinstance(files, list) and files and all(isinstance(x, str) for x in files),
@@ -414,10 +418,60 @@ def validate_report(card_id, report):
         need(files is None, "files_changed so vale para builder e docs")
 
 
-def ingest(card_id, report, actor=None):
+_DIFF_FILE_RE = re.compile(r"^diff --git a/.* b/(.*)$")
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_WHERE_RE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
+
+
+def diff_new_ranges(diff):
+    """{arquivo: [(ini, fim), ...]} com as linhas do lado NOVO de cada hunk de um diff unificado.
+    Arquivo sem hunk (binario, renomeado, removido) entra com lista vazia: conta como coberto."""
+    files, cur = {}, None
+    for line in diff.splitlines():
+        m = _DIFF_FILE_RE.match(line)
+        if m:
+            cur = m.group(1)
+            files.setdefault(cur, [])
+        elif line.startswith("+++ b/"):
+            cur = line[6:]
+            files.setdefault(cur, [])
+        elif cur is not None and (h := _HUNK_RE.match(line)):
+            start, count = int(h.group(1)), int(h.group(2) if h.group(2) is not None else 1)
+            if count:
+                files[cur].append((start, start + count - 1))
+    return files
+
+
+def check_review_against_diff(report, diff):
+    """Cobertura e posicao de um relatorio de pr-review contra o diff (FF-002). Levanta FactoryError."""
+    ranges = diff_new_ranges(diff)
+    norm = lambda p: p[2:] if p.startswith("./") else p  # noqa: E731
+    reviewed = report.get("files_reviewed")
+    if reviewed is None:
+        raise FactoryError("relatorio invalido: pr-review deve declarar files_reviewed quando ha diff")
+    missing = sorted(set(ranges) - {norm(x) for x in reviewed})
+    if missing:
+        raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
+    for f in report.get("findings", []):
+        where = f.get("where", "")
+        m = _WHERE_RE.match(where)
+        if not m:
+            continue  # sem arquivo:linha nao ha o que conferir
+        path, lo = norm(m.group(1)), int(m.group(2))
+        hi = int(m.group(3) or lo)
+        if path not in ranges:
+            raise FactoryError(f"relatorio invalido: achado aponta para arquivo fora do diff: {where}")
+        if not any(a <= lo and hi <= b for a, b in ranges[path]):
+            raise FactoryError(f"relatorio invalido: achado aponta para linha fora dos hunks do diff: {where}")
+
+
+def ingest(card_id, report, actor=None, diff=None):
     """Registra um relatorio estruturado (docs/specs/agent-report.schema.json). ATOMICO:
-    valida tudo antes de gravar qualquer coisa."""
+    valida tudo antes de gravar qualquer coisa. Com `diff` (texto unificado), pr-review tambem
+    precisa cobrir todos os arquivos do diff e citar so linhas dentro dos hunks (FF-002)."""
     validate_report(card_id, report)
+    if diff is not None and report["role"] == "pr-review":
+        check_review_against_diff(report, diff)
     c = load(card_id)
     require_mutable(c)
     role = report["role"]
@@ -587,7 +641,12 @@ def cmd_ingest(a):
         report = json.loads(raw)
     except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise FactoryError(f"relatorio ilegivel: {e}")
-    print(json.dumps(ingest(a.id, report, a.actor if a.actor != "chief-of-staff" else None), ensure_ascii=False))
+    try:
+        diff = Path(a.diff).read_text(encoding="utf-8") if a.diff else None
+    except (OSError, UnicodeDecodeError) as e:
+        raise FactoryError(f"diff ilegivel: {e}")
+    print(json.dumps(ingest(a.id, report, a.actor if a.actor != "chief-of-staff" else None, diff=diff),
+                     ensure_ascii=False))
 
 
 def cmd_scope_check(a):
@@ -870,7 +929,7 @@ def build_parser():
     add("link-issue", cmd_link_issue, idarg, (("--issue",), {"type": int, "required": True}))
     add("evidence", cmd_evidence, idarg, (("--check",), {"required": True}), (("--status",), {"required": True}),
         (("--note",), {}), (("--ref",), {}), (("--kind",), {"default": "read"}))
-    add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}))
+    add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}), (("--diff",), {}))
     add("scope-check", cmd_scope_check, idarg, (("--owner",), {}), (("--not-owner",), {}), (("paths",), {"nargs": "+"}))
     add("rework", cmd_rework, idarg, (("--reason",), {"required": True}))
     add("delivery", cmd_delivery, idarg, (("--kind",), {"required": True}), (("--url",), {"required": True}))

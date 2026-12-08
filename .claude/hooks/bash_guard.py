@@ -53,7 +53,7 @@ REDIR_RE = re.compile(r"^(>>?|>\||>&|&>>?|<<<?|<&?|<)$")
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
 SENSITIVE_READ_RE = re.compile(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|id_(rsa|ed25519|ecdsa)[^/]*|\.netrc|\.git-credentials"
                                r"|\.ccr|\.aws|\.ssh|\.npmrc|\.pypirc|credentials(\.json)?"
-                               r"|\.docker|\.kube|\.gnupg|\.config/gh|\.git/config)(/|$)", re.I)
+                               r"|\.docker|\.kube|\.gnupg|\.config/gh|\.git/config|\.credentials(\.json)?)(/|$)", re.I)
 STATE_NAMES = ("cards", "specs", "reports", "trail.jsonl", "dispatch.jsonl", ".lock")
 GH_DENY_GROUPS = {"release", "secret", "variable", "auth", "ssh-key", "gpg-key", "extension", "alias",
                   "codespace", "ruleset", "cache"}
@@ -83,14 +83,51 @@ def expand(tok, ctx):
 
 
 # ------------------------------------------------------------------ parsing
-def split_heredocs(cmd):
-    bodies = []
+def _unquoted(cmd):
+    """Indices de `cmd` fora de aspas simples/duplas e nao escapados."""
+    out, q, i = set(), None, 0
+    while i < len(cmd):
+        c = cmd[i]
+        if q == "'":
+            if c == "'":
+                q = None
+        elif q == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                q = None
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            q = c
+        else:
+            out.add(i)
+        i += 1
+    return out
 
-    def repl(m):
+
+def split_heredocs(cmd):
+    """Separa corpos de heredoc. So conta '<<' fora de aspas: `echo '<<EOF'` seguido de uma linha real e de `EOF`
+    nao pode transformar a linha real em 'corpo' (o shell a executa). Corpo de heredoc com delimitador sem aspas
+    expande $(...) e crase: negado (use <<'EOF')."""
+    bodies, out, pos, last = [], [], 0, 0
+    free = _unquoted(cmd)
+    while True:
+        m = HEREDOC_RE.search(cmd, pos)
+        if not m:
+            break
+        if m.start() not in free:
+            pos = m.start() + 2
+            continue
+        if not m.group(1) and ("$(" in m.group(4) or "`" in m.group(4)):
+            deny("heredoc com delimitador sem aspas executa $(...)/crase do corpo: use <<'EOF' (delimitador entre aspas)")
         start = cmd.rfind("\n", 0, m.start()) + 1
         bodies.append((cmd[start:m.end(3)], m.group(4)))
-        return "<<" + m.group(2) + m.group(3)
-    return HEREDOC_RE.sub(repl, cmd), bodies
+        out.append(cmd[last:m.start()])
+        out.append("<<" + m.group(2) + m.group(3))
+        last = pos = m.end()
+    out.append(cmd[last:])
+    return "".join(out), bodies
 
 
 def tokenize(text):
@@ -556,6 +593,16 @@ GH_READ = {("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "list"), ("p
 GH_ROLE_EXTRA = {"pr-review": {("pr", "comment")},
                  "integrations": {("pr", "comment"), ("issue", "create"), ("issue", "comment"), ("issue", "edit"),
                                   ("pr", "create")}}
+FILE_READERS = {"cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "rg", "sort", "uniq", "cut", "diff", "stat",
+                "file", "nl", "tac", "rev", "column", "jq", "sed", "find", "ls", "base64"}
+
+
+def read_roots():
+    proj = Path(PROJECT).resolve()
+    return [str(proj), str(proj.parent / "wt"), "/tmp", "/var/tmp",
+            os.path.realpath("/tmp"), os.path.realpath("/var/tmp")]
+
+
 FACTORY_READ_SUBS = {"show", "board", "stats", "verify-trail", "scope-check"}
 # Verificacao local do builder: so o executavel e as opcoes abaixo. Nada de script de package.json (codigo arbitrario),
 # nada de watch (trava o agente), nada que grave arquivo fora do que o proprio teste faz.
@@ -611,6 +658,7 @@ def strict_check(segs, ctx, text):
     if "$(" in text or "`" in text:
         strict_fail("substituicao de comando ($(...) ou crase) nao e permitida", role)
     can_tmp = role in ("pr-review", "integrations")
+    cd_seen = any(s["argv"] and posixpath.basename(s["argv"][0]) in ("cd", "pushd", "popd") for s in segs)
     for seg in segs:
         for op, tgt in seg["redirs"]:
             if op in ("<", "<&") or (op == ">&" and re.fullmatch(r"\d+|-", tgt)):
@@ -638,6 +686,16 @@ def strict_check(segs, ctx, text):
                             "precisa saber para onde o shell vai", role)
             ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
             continue
+        if name in FILE_READERS:
+            for a in args:
+                if a.startswith("-"):
+                    continue
+                if a.startswith("~"):
+                    strict_fail("leitura em '~' (home) nao permitida: so projeto, ../wt e /tmp", role)
+                if "/" in a or a.startswith("."):
+                    real = os.path.realpath(os.path.join(str(ctx.cwd or PROJECT), a))
+                    if not any(real == r or real.startswith(r + os.sep) for r in read_roots()):
+                        strict_fail(f"leitura fora das raizes de trabalho (projeto, ../wt, /tmp): {a}", role)
         if name in READ_CMDS:
             if name == "sed" and not (len(args) >= 3 and args[0] == "-n" and re.fullmatch(r"\d+(,(\d+|\$))?p", args[1])):
                 strict_fail("sed so como `sed -n 'N,Mp' arquivo`", role)
@@ -650,7 +708,7 @@ def strict_check(segs, ctx, text):
         elif name == "gh":
             strict_gh(argv, role)
         elif name == "ocr":
-            strict_ocr(argv, role, ctx.cwd, text)
+            strict_ocr(argv, role, ctx.cwd, text, cd_seen)
         elif name == "az":
             t = [a.casefold() for a in args[:3]]
             if not (role == "integrations" and t[:2] == ["boards", "work-item"] and t[2:3] and t[2] in ("create", "show")):
@@ -680,7 +738,7 @@ def strict_check(segs, ctx, text):
 OCR_META_RE = re.compile(r"[*?\[\]{}~$`!#\\]")  # o shell expande isto: a checagem literal nao enxerga o resultado
 
 
-def strict_ocr(argv, role, cwd=None, text=""):
+def strict_ocr(argv, role, cwd=None, text="", cd_seen=False):
     """`ocr` (open-code-review) so em modo delegacao e so para pr-review (FF-001): `ocr delegate preview`
     (sem opcoes) e `ocr delegate rule <arquivo>...`. review/scan (modo nativo: chave de modelo e codigo enviado
     a terceiros), config, session e qualquer opcao de saida (--output) ficam negados. O executavel precisa ser
@@ -690,7 +748,7 @@ def strict_ocr(argv, role, cwd=None, text=""):
         strict_fail("ocr so e permitido ao papel pr-review", role)
     if argv[0] != "ocr":
         strict_fail("ocr so pelo nome literal 'ocr' (sem caminho: ./ocr, src/ocr)", role)
-    if re.search(r"\b(cd|pushd|popd)\b|[()]", text):
+    if cd_seen or re.search(r"[()]", text):
         strict_fail("ocr nao pode vir no mesmo comando que cd/pushd/popd ou parenteses: um cd que falha, um subshell "
                     "ou um pipe fazem o cwd do guard divergir do do shell", role)
     args = argv[1:]

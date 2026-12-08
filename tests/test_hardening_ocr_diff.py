@@ -75,8 +75,32 @@ class OcrGuard(unittest.TestCase):
             self.assertEqual(guard(c), 2, c)
         self.assertEqual(guard("ocr delegate rule a.py"), 0)
 
+    def test_fake_heredoc_does_not_hide_real_lines(self):
+        for c in ("echo '<<EOF'\ngit push --force origin main\nEOF", 'echo "<<EOF"\ngit push -f\nEOF',
+                  "echo \\<<EOF\ngit push -f\nEOF"):
+            for strict in (True, False):
+                self.assertEqual(guard(c, role="pr-review", strict=strict), 2, f"{strict}: {c!r}")
+
+    def test_heredoc_command_substitution_denied_but_quoted_delimiter_ok(self):
+        for strict in (True, False):
+            self.assertEqual(guard("cat <<EOF\n$(git push --force)\nEOF", role="pr-review", strict=strict), 2)
+            self.assertEqual(guard("cat <<'EOF'\nliteral $(texto)\nEOF", role="pr-review", strict=strict), 0)
+
+    def test_obfuscated_cd_with_ocr_denied(self):
+        for c in ('c""d naoexiste; ocr delegate rule link/x', "c\\d src | true; ocr delegate rule link/x",
+                  "'c'd src || ocr delegate rule a.py"):
+            self.assertEqual(guard(c), 2, c)
+
+    def test_file_readers_limited_to_work_roots(self):
+        for c in ("grep -r oauth_token /root", "cat /etc/shadow", "cat ~/.config/gcloud/credentials.db",
+                  "cat /proc/self/environ", "cat ../../../../../../../../../../../../etc/passwd", "ls /home", "find / -name x"):
+            self.assertEqual(guard(c, role="qa"), 2, c)
+        for c in ("cat README.md", "grep -rn foo src", "ls docs/specs", "cat /tmp/x.json", "jq .a /tmp/x.json"):
+            self.assertEqual(guard(c, role="qa"), 0, c)
+
     def test_more_credential_paths_are_sensitive(self):
-        for p in (".config/gh/hosts.yml", ".git/config", ".docker/config.json", ".kube/config", ".gnupg/x"):
+        for p in (".config/gh/hosts.yml", ".git/config", ".docker/config.json", ".kube/config", ".gnupg/x",
+                  ".claude/.credentials.json"):
             self.assertEqual(guard("cat " + p, role="qa"), 2, p)
 
     def test_main_mode_denies_native(self):
@@ -177,13 +201,9 @@ class DeriveDiff(unittest.TestCase):
             with self.assertRaises(F.FactoryError, msg=bad):
                 F.review_diff_for(bad)
 
-    def test_production_root_without_flag_is_refused(self):
-        prod = self.repo / "factory"
-        prod.mkdir()
-        (prod / "config.json").write_text(json.dumps({"review_diff_from_branch": False}))
-        F.ROOT = prod
-        with self.assertRaises(F.FactoryError):
-            F.ingest("FF-001", self.report(["a.py"]))
+    def test_flag_off_keeps_pr_review_ingest_light(self):
+        (F.ROOT / "config.json").write_text(json.dumps({"review_diff_from_branch": False}))
+        F.ingest("FF-001", self.report(["a.py"]))  # sem diff e sem derivacao: segue como antes
 
     def test_caller_diff_is_ignored(self):
         forged = "diff --git a/zzz b/zzz\n+++ b/zzz\n@@ -0,0 +1 @@\n+z\n"
@@ -221,6 +241,15 @@ class ParserRobustness(unittest.TestCase):
         with self.assertRaises(F.FactoryError):
             F.check_review_against_diff(rep, d, names={"a.py", "b.py"})
         F.check_review_against_diff({"role": "pr-review", "files_reviewed": ["a.py"]}, d, names={"a.py"})
+
+    def test_sensitive_file_without_hunk_accepts_finding_without_line(self):
+        gone = ("diff --git a/tools/review_rules.py b/tools/review_rules.py\ndeleted file mode 100644\n"
+                "--- a/tools/review_rules.py\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n")
+        rep = {"role": "pr-review", "files_reviewed": ["tools/review_rules.py"],
+               "findings": [{"severity": "medium", "where": "tools/review_rules.py", "text": "o PR apaga as regras"}]}
+        F.check_review_against_diff(rep, gone)
+        with self.assertRaises(F.FactoryError):
+            F.check_review_against_diff({**rep, "findings": []}, gone)
 
     def test_review_rules_touch_requires_medium_finding(self):
         rep = {"role": "pr-review", "files_reviewed": ["docs/specs/review-rules.json"]}

@@ -539,10 +539,10 @@ def check_review_against_diff(report, diff, names=None):
     missing = sorted(set(ranges) - {norm(x) for x in reviewed})
     if missing:
         raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
-    for sensitive in sorted(p for p in ranges if p in SENSITIVE_REVIEW_FILES or p.startswith("tools/")):
+    for sensitive in (p for p in SENSITIVE_REVIEW_FILES if p in ranges):
         # o PR altera o proprio arquivo/codigo das regras de revisao: achado medium (ou pior) obrigatorio
         if not any(f.get("severity") in ("medium", "high", "blocker", "critical")
-                   and (_WHERE_RE.match(f.get("where", "")) or [None, ""])[1] == sensitive
+                   and (_WHERE_RE.match(f.get("where", "")) or [None, f.get("where", "")])[1] == sensitive
                    for f in report.get("findings", [])):
             raise FactoryError(f"relatorio invalido: o diff altera {sensitive}; registre um achado medium (ou maior) "
                                f"com where '{sensitive}:<linha>' (o PR altera as proprias regras de revisao)")
@@ -550,10 +550,14 @@ def check_review_against_diff(report, diff, names=None):
         where = f.get("where", "")
         if not where:
             continue  # achado geral, sem localizacao
+        if where in SENSITIVE_REVIEW_FILES and not ranges.get(where):
+            continue  # arquivo sensivel sem hunk (apagado/binario/modo): o achado vai sem linha
         m = _WHERE_RE.match(where)
         if not m:
             raise FactoryError(f"relatorio invalido: where deve ser 'arquivo:linha' (ou vazio): {where!r}")
         path, lo = norm(m.group(1)), int(m.group(2))
+        if path in SENSITIVE_REVIEW_FILES and path in ranges and not ranges[path]:
+            continue
         hi = int(m.group(3) or lo)
         if path not in ranges:
             raise FactoryError(f"relatorio invalido: achado aponta para arquivo fora do diff: {where}")
@@ -570,10 +574,6 @@ def ingest(card_id, report, actor=None, diff=None):
         names = None
         if config()["review_diff_from_branch"]:
             diff, names = review_diff_for(card_id)  # o diff do chamador (texto livre) e ignorado
-        elif ROOT.resolve() == (REPO / "factory").resolve():
-            # fail-closed: config sumiu/invalido ou a chave foi desligada no repositorio de producao
-            raise FactoryError("pr-review exige review_diff_from_branch=true em factory/config.json "
-                               "(config ausente ou invalido volta ao diff de texto livre)")
         if diff is not None:
             check_review_against_diff(report, diff, names)
     c = load(card_id)

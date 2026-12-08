@@ -632,8 +632,10 @@ def strict_check(segs, ctx, text):
         if name in READ_CMDS and any(SENSITIVE_READ_RE.search(a) for a in args):
             strict_fail("leitura de arquivo sensivel (.env, chaves, credenciais)", role)
         if name == "cd":
-            if args and not dynamic(args[0]):
-                ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
+            if len(args) != 1 or args[0] == "-" or args[0].startswith("~") or dynamic(args[0]) or OCR_META_RE.search(args[0]):
+                strict_fail("cd so com UM caminho literal (sem argumento, '~', '-', variavel ou glob): o guard "
+                            "precisa saber para onde o shell vai", role)
+            ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
             continue
         if name in READ_CMDS:
             if name == "sed" and not (len(args) >= 3 and args[0] == "-n" and re.fullmatch(r"\d+(,(\d+|\$))?p", args[1])):
@@ -772,6 +774,10 @@ def analyze(cmd, ctx):
         deny("comando nao analisavel (aspas desbalanceadas); reescreva de forma simples")
     if STRONG_SECRET_RE.search("".join(tokens)) or any(STRONG_SECRET_RE.search(t) for t in tokens):
         deny("segredo detectado no comando")
+    # substituicao de processo <(...) / >(...): o shell executa o conteudo e nenhum dos modos o analisa.
+    # Aspas simples e duplas deixam o texto literal, entao so conta fora delas.
+    if re.search(r"[<>]\(", re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", text)):
+        deny("substituicao de processo <(...) / >(...) nao e permitida: o conteudo nao e analisavel")
     segs = segments(tokens)
     if ctx.strict:
         strict_check(segs, ctx, text)

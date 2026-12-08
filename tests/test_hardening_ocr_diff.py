@@ -49,6 +49,22 @@ class OcrGuard(unittest.TestCase):
                 self.skipTest("sem symlink")
             self.assertEqual(guard("ocr delegate rule " + os.path.relpath(link, ROOT)), 2)
 
+    def test_denied_process_substitution_both_modes(self):
+        for c in ("cat <(git push --force)", "echo >(cat)", "ocr delegate rule <(python3 evil.py)",
+                  "cat <(gh pr merge 1)"):
+            for strict in (True, False):
+                self.assertEqual(guard(c, role="qa", strict=strict), 2, f"{strict}: {c}")
+
+    def test_quoted_process_substitution_text_is_literal(self):
+        self.assertEqual(guard("echo '<(literal)'", role="qa"), 0)
+        self.assertEqual(guard('echo "<(literal)"', role="qa"), 0)
+
+    def test_strict_cd_must_be_literal(self):
+        for c in ("cd; ocr delegate rule .config/gh/hosts.yml", "cd ~; cat x", "cd $HOME; cat x", "cd -; cat x",
+                  "cd src docs; cat x", "cd *; cat x"):
+            self.assertEqual(guard(c), 2, c)
+        self.assertEqual(guard("cd src; ocr delegate rule a.py"), 0)
+
     def test_main_mode_denies_native(self):
         for c in ("ocr review", "ocr scan", "ocr config provider", "src/ocr review"):
             self.assertEqual(guard(c, strict=False), 2, c)
@@ -133,7 +149,27 @@ class DeriveDiff(unittest.TestCase):
                 "checks": [{"check": "revisao", "status": "NOT_RUN", "kind": "read"}]}
 
     def test_diff_is_derived_from_branch(self):
-        self.assertIn("a.py", F.review_diff_for("FF-001"))
+        d, names = F.review_diff_for("FF-001")
+        self.assertIn("a.py", d)
+        self.assertEqual(names, {"a.py"})
+
+    def test_base_branch_and_card_id_are_validated(self):
+        for bad in ("--output=/tmp/x", "-x", "a..b", "", "a b"):
+            (F.ROOT / "config.json").write_text(json.dumps({"review_diff_from_branch": True, "base_branch": bad}))
+            with self.assertRaises(F.FactoryError, msg=bad):
+                F.review_diff_for("FF-001")
+        (F.ROOT / "config.json").write_text(json.dumps({"review_diff_from_branch": True, "base_branch": "main"}))
+        for bad in ("--foo", "FF-1", "factory/FF-001", "FF-001; x"):
+            with self.assertRaises(F.FactoryError, msg=bad):
+                F.review_diff_for(bad)
+
+    def test_production_root_without_flag_is_refused(self):
+        prod = self.repo / "factory"
+        prod.mkdir()
+        (prod / "config.json").write_text(json.dumps({"review_diff_from_branch": False}))
+        F.ROOT = prod
+        with self.assertRaises(F.FactoryError):
+            F.ingest("FF-001", self.report(["a.py"]))
 
     def test_caller_diff_is_ignored(self):
         forged = "diff --git a/zzz b/zzz\n+++ b/zzz\n@@ -0,0 +1 @@\n+z\n"
@@ -146,6 +182,42 @@ class DeriveDiff(unittest.TestCase):
         self.git("branch", "-D", "factory/FF-001")
         with self.assertRaises(F.FactoryError):
             F.ingest("FF-001", self.report(["a.py"]))
+
+
+SENS = """diff --git a/docs/specs/review-rules.json b/docs/specs/review-rules.json
+--- a/docs/specs/review-rules.json
++++ b/docs/specs/review-rules.json
+@@ -1,1 +1,2 @@
+ a
++b
+"""
+
+
+class ParserRobustness(unittest.TestCase):
+    def test_unicode_line_separators_do_not_desync_hunks(self):
+        for sep in ("\u2028", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\r"):
+            d = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1,1 +1,2 @@\n keep\n"
+                 f"+x{sep}@@ -1,1 +1,999 @@\n"
+                 "diff --git a/b.py b/b.py\n--- a/b.py\n+++ b/b.py\n@@ -1,1 +1,2 @@\n k\n+y\n")
+            self.assertEqual(set(F.diff_new_ranges(d)), {"a.py", "b.py"}, repr(sep))
+
+    def test_names_cross_check_refuses_divergence(self):
+        rep = {"role": "pr-review", "files_reviewed": ["a.py", "b.py"]}
+        d = DIFF_FORGED.replace("src/a.py", "a.py")
+        with self.assertRaises(F.FactoryError):
+            F.check_review_against_diff(rep, d, names={"a.py", "b.py"})
+        F.check_review_against_diff({"role": "pr-review", "files_reviewed": ["a.py"]}, d, names={"a.py"})
+
+    def test_review_rules_touch_requires_medium_finding(self):
+        rep = {"role": "pr-review", "files_reviewed": ["docs/specs/review-rules.json"]}
+        with self.assertRaises(F.FactoryError):
+            F.check_review_against_diff(rep, SENS)
+        low = {**rep, "findings": [{"severity": "low", "where": "docs/specs/review-rules.json:2", "text": "x"}]}
+        with self.assertRaises(F.FactoryError):
+            F.check_review_against_diff(low, SENS)
+        ok = {**rep, "findings": [{"severity": "medium", "where": "docs/specs/review-rules.json:2",
+                                   "text": "o PR altera as proprias regras de revisao"}]}
+        F.check_review_against_diff(ok, SENS)
 
 
 if __name__ == "__main__":

@@ -440,7 +440,9 @@ def diff_new_ranges(diff):
     adicionada com texto '++ b/x' (que o diff mostra como '+++ b/x') nao troca o arquivo corrente."""
     files, cur = {}, None
     old_left = new_left = 0
-    for line in diff.splitlines():
+    # split("\n"), nao splitlines(): U+2028, \x0b, \x0c, \x1c-\x1e, \x85 e \r soltos dentro de uma linha do
+    # arquivo nao podem virar quebra de linha do diff (dessincroniza a contagem dos hunks).
+    for line in diff.split("\n"):
         if old_left > 0 or new_left > 0:
             tag = line[:1]
             if tag == "+":
@@ -474,29 +476,56 @@ def diff_new_ranges(diff):
     return files
 
 
+_REF_RE = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
+MAX_DIFF_BYTES = 20_000_000
+SENSITIVE_REVIEW_FILES = ("docs/specs/review-rules.json", "tools/review_rules.py")
+
+
+def _git(*args, timeout=120):
+    try:
+        return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise FactoryError(f"review_diff_from_branch: git falhou ({type(e).__name__})")
+
+
 def review_diff_for(card_id):
-    """Diff do card derivado do git (base...factory/<id>), nao de texto livre do chamador."""
-    cfg = config()
-    last = ""
-    for head in (f"factory/{card_id}", f"origin/factory/{card_id}"):
-        ok = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet", head],
-                            capture_output=True, text=True, timeout=30)
-        if ok.returncode != 0:
-            continue
-        r = subprocess.run(["git", "-C", str(REPO), "diff", "--no-color", "--no-ext-diff", "--no-textconv",
-                            f"{cfg['base_branch']}...{head}"], capture_output=True, text=True, timeout=120)
-        if r.returncode == 0:
-            return r.stdout
-        last = r.stderr.strip()[:200]
-    raise FactoryError("review_diff_from_branch: nao consegui derivar o diff de "
-                       f"{cfg['base_branch']}...factory/{card_id} ({last or 'branch ausente'})")
+    """(diff, nomes) de base...factory/<id>, derivados do git (nunca de texto livre do chamador).
+    base_branch e id sao validados e resolvidos para SHA antes de ir ao git (nada vira opcao)."""
+    if not isinstance(card_id, str) or not CARD_ID_RE.fullmatch(card_id):
+        raise FactoryError(f"id de card invalido: {card_id!r}")
+    base = config()["base_branch"]
+    if not isinstance(base, str) or not _REF_RE.fullmatch(base) or ".." in base:
+        raise FactoryError(f"base_branch invalido (so letras, digitos, . _ / -, sem '-' inicial nem '..'): {base!r}")
+
+    def sha(ref):
+        r = _git("rev-parse", "--verify", "--quiet", ref + "^{commit}", timeout=30)
+        return r.stdout.decode().strip() if r.returncode == 0 else None
+
+    b = sha(base)
+    h = sha(f"factory/{card_id}") or sha(f"origin/factory/{card_id}")
+    if not b or not h:
+        raise FactoryError(f"review_diff_from_branch: ref ausente ({base} / factory/{card_id})")
+    span = f"{b}...{h}"
+    d = _git("-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", span)
+    n = _git("diff", "--name-only", "-z", "--no-ext-diff", "--no-renames", span)
+    if d.returncode or n.returncode:
+        raise FactoryError(f"review_diff_from_branch: git diff falhou em {base}...factory/{card_id}")
+    if len(d.stdout) > MAX_DIFF_BYTES:
+        raise FactoryError(f"review_diff_from_branch: diff maior que {MAX_DIFF_BYTES} bytes")
+    names = {x.decode("utf-8", "surrogateescape") for x in n.stdout.split(b"\0") if x}
+    return d.stdout.decode("utf-8", "surrogateescape"), names
 
 
-def check_review_against_diff(report, diff):
-    """Cobertura e posicao de um relatorio de pr-review contra o diff (FF-002). Levanta FactoryError."""
+def check_review_against_diff(report, diff, names=None):
+    """Cobertura e posicao de um relatorio de pr-review contra o diff (FF-002). Levanta FactoryError.
+    `names` (conjunto de `git diff --name-only -z`) confere o parser: se divergir, recusa."""
     ranges = diff_new_ranges(diff)
     if not ranges:
         raise FactoryError("relatorio invalido: diff vazio ou sem arquivos reconhecidos (cabecalhos a/ b/)")
+    if names is not None and set(ranges) != set(names):
+        dif = sorted(set(ranges) ^ set(names))[:5]
+        raise FactoryError("relatorio invalido: os arquivos lidos do diff divergem de 'git diff --name-only' "
+                           f"(parser dessincronizado ou nome nao suportado): {', '.join(dif)}")
     norm = lambda p: p[2:] if p.startswith("./") else p  # noqa: E731
     reviewed = report.get("files_reviewed")
     if reviewed is None:
@@ -504,6 +533,13 @@ def check_review_against_diff(report, diff):
     missing = sorted(set(ranges) - {norm(x) for x in reviewed})
     if missing:
         raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
+    for sensitive in (p for p in SENSITIVE_REVIEW_FILES if p in ranges):
+        # o PR altera o proprio arquivo/codigo das regras de revisao: achado medium (ou pior) obrigatorio
+        if not any(f.get("severity") in ("medium", "high", "blocker", "critical")
+                   and (_WHERE_RE.match(f.get("where", "")) or [None, ""])[1] == sensitive
+                   for f in report.get("findings", [])):
+            raise FactoryError(f"relatorio invalido: o diff altera {sensitive}; registre um achado medium (ou maior) "
+                               f"com where '{sensitive}:<linha>' (o PR altera as proprias regras de revisao)")
     for f in report.get("findings", []):
         where = f.get("where", "")
         if not where:
@@ -525,10 +561,15 @@ def ingest(card_id, report, actor=None, diff=None):
     precisa cobrir todos os arquivos do diff e citar so linhas dentro dos hunks (FF-002)."""
     validate_report(card_id, report)
     if report["role"] == "pr-review":
+        names = None
         if config()["review_diff_from_branch"]:
-            diff = review_diff_for(card_id)  # o diff do chamador (texto livre) e ignorado
+            diff, names = review_diff_for(card_id)  # o diff do chamador (texto livre) e ignorado
+        elif ROOT.resolve() == (REPO / "factory").resolve():
+            # fail-closed: config sumiu/invalido ou a chave foi desligada no repositorio de producao
+            raise FactoryError("pr-review exige review_diff_from_branch=true em factory/config.json "
+                               "(config ausente ou invalido volta ao diff de texto livre)")
         if diff is not None:
-            check_review_against_diff(report, diff)
+            check_review_against_diff(report, diff, names)
     c = load(card_id)
     require_mutable(c)
     role = report["role"]

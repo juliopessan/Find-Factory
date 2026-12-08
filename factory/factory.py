@@ -17,6 +17,7 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import sys
 import unicodedata
 from datetime import datetime, timezone
@@ -58,7 +59,9 @@ ROLE_PASS_KINDS = {"qa": {"read", "ci"}, "security": {"read"}, "pr-review": {"re
 FORBIDDEN_WRITE = (".git", ".github", ".claude", "factory", ".mcp.json", "claude.md")
 MAX_WAVE = 5
 MAX_ATTEMPTS = 2
-DEFAULT_CONFIG = {"docs_after_qa": False, "wiki_dir": "openwiki"}
+DEFAULT_CONFIG = {"docs_after_qa": False, "wiki_dir": "openwiki",
+                  "review_diff_from_branch": False, "base_branch": "origin/main"}
+REPO = Path(__file__).resolve().parent.parent  # raiz do repositorio (git)
 DOCS_CHECK = "openwiki-update"
 
 SECRET_RE = re.compile(
@@ -403,6 +406,10 @@ def validate_report(card_id, report):
     need(isinstance(findings, list) and all(isinstance(f, dict) for f in findings), "findings deve ser lista de objetos")
     need(all(isinstance(f.get(k, ""), str) for f in findings for k in ("severity", "where", "text")),
          "campos de findings devem ser texto")
+    reviewed = report.get("files_reviewed")
+    need(reviewed is None or (role == "pr-review" and isinstance(reviewed, list)
+                              and all(isinstance(x, str) for x in reviewed)),
+         "files_reviewed so vale para pr-review (lista de texto)")
     files = report.get("files_changed")
     if role == "builder":
         need(isinstance(files, list) and files and all(isinstance(x, str) for x in files),
@@ -414,10 +421,161 @@ def validate_report(card_id, report):
         need(files is None, "files_changed so vale para builder e docs")
 
 
-def ingest(card_id, report, actor=None):
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+_WHERE_RE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
+
+
+def _diff_path(part):
+    """'b/x', '"b/x y"' ou 'b/x\t' -> 'x' / 'x y'. None se nao tiver o prefixo b/ (ex.: --no-prefix)."""
+    part = part.rstrip("\t")
+    if len(part) >= 2 and part[0] == part[-1] == '"':
+        part = part[1:-1]
+    return part[2:] if part.startswith("b/") else None
+
+
+def diff_new_ranges(diff):
+    """{arquivo: [(ini, fim), ...]} com as linhas do lado NOVO de cada hunk de um diff unificado.
+    Arquivo sem hunk (binario, renomeado, removido) entra com lista vazia: conta como coberto.
+    Dentro de um hunk as linhas sao consumidas pela CONTAGEM do cabecalho (@@ -a,b +c,d @@): uma linha
+    adicionada com texto '++ b/x' (que o diff mostra como '+++ b/x') nao troca o arquivo corrente."""
+    files, cur = {}, None
+    old_left = new_left = 0
+    # split("\n"), nao splitlines(): U+2028, \x0b, \x0c, \x1c-\x1e, \x85 e \r soltos dentro de uma linha do
+    # arquivo nao podem virar quebra de linha do diff (dessincroniza a contagem dos hunks).
+    for line in diff.split("\n"):
+        if old_left > 0 or new_left > 0:
+            tag = line[:1]
+            if tag == "+":
+                new_left -= 1
+            elif tag == "-":
+                old_left -= 1
+            elif tag == "\\":
+                pass  # '\ No newline at end of file'
+            else:  # contexto (inclusive linha vazia que algum editor cortou)
+                old_left -= 1
+                new_left -= 1
+            continue
+        if line.startswith("diff --git "):
+            k = max(line.rfind(' b/'), line.rfind(' "b/'))
+            cur = _diff_path(line[k + 1:]) if k != -1 else None
+            if cur is not None:
+                files.setdefault(cur, [])
+        elif line.startswith("+++ "):
+            rest = line[4:]
+            if rest.rstrip("\t") != "/dev/null":
+                name = _diff_path(rest)
+                if name is not None:
+                    cur = name
+                    files.setdefault(cur, [])
+        elif cur is not None and (h := _HUNK_RE.match(line)):
+            old_left = int(h.group(1)) if h.group(1) is not None else 1
+            start_new = int(h.group(2))
+            new_left = int(h.group(3)) if h.group(3) is not None else 1
+            if new_left:
+                files[cur].append((start_new, start_new + new_left - 1))
+    return files
+
+
+_REF_RE = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
+MAX_DIFF_BYTES = 20_000_000
+SENSITIVE_REVIEW_FILES = ("docs/specs/review-rules.json", "tools/review_rules.py")
+
+
+def _git(*args, timeout=120):
+    try:
+        return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise FactoryError(f"review_diff_from_branch: git falhou ({type(e).__name__})")
+
+
+def review_diff_for(card_id):
+    """(diff, nomes) de base...factory/<id>, derivados do git (nunca de texto livre do chamador).
+    base_branch e id sao validados e resolvidos para SHA antes de ir ao git (nada vira opcao)."""
+    if not isinstance(card_id, str) or not CARD_ID_RE.fullmatch(card_id):
+        raise FactoryError(f"id de card invalido: {card_id!r}")
+    base = config()["base_branch"]
+    if not isinstance(base, str) or not _REF_RE.fullmatch(base) or ".." in base:
+        raise FactoryError(f"base_branch invalido (so letras, digitos, . _ / -, sem '-' inicial nem '..'): {base!r}")
+
+    def sha(name):
+        # refs explicitas: uma tag homonima ("factory/FF-001") nao pode ganhar da branch
+        for ns in ("refs/heads/", "refs/remotes/"):
+            r = _git("rev-parse", "--verify", "--quiet", ns + name + "^{commit}", timeout=30)
+            if r.returncode == 0:
+                return r.stdout.decode().strip()
+        return None
+
+    b = sha(base)
+    h = sha(f"factory/{card_id}") or sha(f"origin/factory/{card_id}")
+    if not b or not h:
+        raise FactoryError(f"review_diff_from_branch: ref ausente ({base} / factory/{card_id})")
+    span = f"{b}...{h}"
+    d = _git("-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+             "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+             "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short", span)
+    n = _git("diff", "--name-only", "-z", "--no-ext-diff", "--no-renames", span)
+    if d.returncode or n.returncode:
+        raise FactoryError(f"review_diff_from_branch: git diff falhou em {base}...factory/{card_id}")
+    if len(d.stdout) > MAX_DIFF_BYTES:
+        raise FactoryError(f"review_diff_from_branch: diff maior que {MAX_DIFF_BYTES} bytes")
+    names = {x.decode("utf-8", "surrogateescape") for x in n.stdout.split(b"\0") if x}
+    return d.stdout.decode("utf-8", "surrogateescape"), names
+
+
+def check_review_against_diff(report, diff, names=None):
+    """Cobertura e posicao de um relatorio de pr-review contra o diff (FF-002). Levanta FactoryError.
+    `names` (conjunto de `git diff --name-only -z`) confere o parser: se divergir, recusa."""
+    ranges = diff_new_ranges(diff)
+    if not ranges:
+        raise FactoryError("relatorio invalido: diff vazio ou sem arquivos reconhecidos (cabecalhos a/ b/)")
+    if names is not None and set(ranges) != set(names):
+        dif = sorted(set(ranges) ^ set(names))[:5]
+        raise FactoryError("relatorio invalido: os arquivos lidos do diff divergem de 'git diff --name-only' "
+                           f"(parser dessincronizado ou nome nao suportado): {', '.join(dif)}")
+    norm = lambda p: p[2:] if p.startswith("./") else p  # noqa: E731
+    reviewed = report.get("files_reviewed")
+    if reviewed is None:
+        raise FactoryError("relatorio invalido: pr-review deve declarar files_reviewed quando ha diff")
+    missing = sorted(set(ranges) - {norm(x) for x in reviewed})
+    if missing:
+        raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
+    for sensitive in (p for p in SENSITIVE_REVIEW_FILES if p in ranges):
+        # o PR altera o proprio arquivo/codigo das regras de revisao: achado medium (ou pior) obrigatorio
+        if not any(f.get("severity") in ("medium", "high", "blocker", "critical")
+                   and (_WHERE_RE.match(f.get("where", "")) or [None, f.get("where", "")])[1] == sensitive
+                   for f in report.get("findings", [])):
+            raise FactoryError(f"relatorio invalido: o diff altera {sensitive}; registre um achado medium (ou maior) "
+                               f"com where '{sensitive}:<linha>' (o PR altera as proprias regras de revisao)")
+    for f in report.get("findings", []):
+        where = f.get("where", "")
+        if not where:
+            continue  # achado geral, sem localizacao
+        if where in SENSITIVE_REVIEW_FILES and not ranges.get(where):
+            continue  # arquivo sensivel sem hunk (apagado/binario/modo): o achado vai sem linha
+        m = _WHERE_RE.match(where)
+        if not m:
+            raise FactoryError(f"relatorio invalido: where deve ser 'arquivo:linha' (ou vazio): {where!r}")
+        path, lo = norm(m.group(1)), int(m.group(2))
+        if path in SENSITIVE_REVIEW_FILES and path in ranges and not ranges[path]:
+            continue
+        hi = int(m.group(3) or lo)
+        if path not in ranges:
+            raise FactoryError(f"relatorio invalido: achado aponta para arquivo fora do diff: {where}")
+        if not any(a <= lo and hi <= b for a, b in ranges[path]):
+            raise FactoryError(f"relatorio invalido: achado aponta para linha fora dos hunks do diff: {where}")
+
+
+def ingest(card_id, report, actor=None, diff=None):
     """Registra um relatorio estruturado (docs/specs/agent-report.schema.json). ATOMICO:
-    valida tudo antes de gravar qualquer coisa."""
+    valida tudo antes de gravar qualquer coisa. Com `diff` (texto unificado), pr-review tambem
+    precisa cobrir todos os arquivos do diff e citar so linhas dentro dos hunks (FF-002)."""
     validate_report(card_id, report)
+    if report["role"] == "pr-review":
+        names = None
+        if config()["review_diff_from_branch"]:
+            diff, names = review_diff_for(card_id)  # o diff do chamador (texto livre) e ignorado
+        if diff is not None:
+            check_review_against_diff(report, diff, names)
     c = load(card_id)
     require_mutable(c)
     role = report["role"]
@@ -587,7 +745,12 @@ def cmd_ingest(a):
         report = json.loads(raw)
     except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise FactoryError(f"relatorio ilegivel: {e}")
-    print(json.dumps(ingest(a.id, report, a.actor if a.actor != "chief-of-staff" else None), ensure_ascii=False))
+    try:
+        diff = Path(a.diff).read_text(encoding="utf-8") if a.diff else None
+    except (OSError, UnicodeDecodeError) as e:
+        raise FactoryError(f"diff ilegivel: {e}")
+    print(json.dumps(ingest(a.id, report, a.actor if a.actor != "chief-of-staff" else None, diff=diff),
+                     ensure_ascii=False))
 
 
 def cmd_scope_check(a):
@@ -870,7 +1033,7 @@ def build_parser():
     add("link-issue", cmd_link_issue, idarg, (("--issue",), {"type": int, "required": True}))
     add("evidence", cmd_evidence, idarg, (("--check",), {"required": True}), (("--status",), {"required": True}),
         (("--note",), {}), (("--ref",), {}), (("--kind",), {"default": "read"}))
-    add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}))
+    add("ingest", cmd_ingest, idarg, (("--file",), {"default": "-"}), (("--json",), {}), (("--diff",), {}))
     add("scope-check", cmd_scope_check, idarg, (("--owner",), {}), (("--not-owner",), {}), (("paths",), {"nargs": "+"}))
     add("rework", cmd_rework, idarg, (("--reason",), {"required": True}))
     add("delivery", cmd_delivery, idarg, (("--kind",), {"required": True}), (("--url",), {"required": True}))

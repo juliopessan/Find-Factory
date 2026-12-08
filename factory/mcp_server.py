@@ -25,8 +25,10 @@ TOOLS = {
                             {"type": "object", "properties": {"id": {"type": "string"},
                              "paths": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "paths"]}),
     "factory_ingest_report": ("Registra o relatorio estruturado de um agente (docs/specs/agent-report.schema.json): "
-                              "evidencias tipadas, achados e arquivos do builder, com checagem de escopo.",
-                              {"type": "object", "properties": {"id": {"type": "string"}, "report": OBJ},
+                              "evidencias tipadas, achados e arquivos do builder, com checagem de escopo. "
+                              "Opcional `diff` (texto unificado): pr-review precisa cobrir o diff e citar so linhas dos hunks.",
+                              {"type": "object", "properties": {"id": {"type": "string"}, "report": OBJ,
+                                                                "diff": {"type": "string"}},
                                "required": ["id", "report"]}),
     "factory_verify_trail": ("Verifica a cadeia de hashes da trilha (detecta linha alterada/removida).",
                              {"type": "object", "properties": {}}),
@@ -77,8 +79,10 @@ def call(name, args):
         return {"ok": not bad, "violations": bad}
     if name == "factory_ingest_report":
         need_args(args, id=str, report=dict)
+        if args.get("diff") is not None and not isinstance(args["diff"], str):
+            raise F.FactoryError("argumento 'diff' deve ser texto")
         with F.locked():
-            return F.ingest(args["id"], args["report"])
+            return F.ingest(args["id"], args["report"], diff=args.get("diff"))
     if name == "factory_verify_trail":
         return F.verify_trail()  # sem --anchor/--strict aqui: o ancora fica fora do alcance dos agentes
     if name == "factory_stats":

@@ -105,6 +105,9 @@ def _unquoted(cmd):
             i = len(cmd) if j == -1 else j - 1
         elif c in "'\"":
             q = c
+        elif c == "$" and cmd[i + 1:i + 2] == "{":
+            j = cmd.find("}", i)  # ${...}: pula o conteudo
+            i = len(cmd) if j == -1 else j
         else:
             out.add(i)
         i += 1
@@ -812,6 +815,10 @@ def _strict_syntax_check(text, role):
             bad("'#' (comentario ou meio de palavra)")
         elif c == "$" and text[i + 1:i + 2] in ("'", '"'):
             bad("aspas $'...' / $\"...\"")
+        elif c == "$" and text[i + 1:i + 2] == "{":
+            bad("expansao de parametro ${...}")
+        elif c == "[" and text[i + 1:i + 2] == "^":
+            bad("glob com negacao [^...] (o guard e o bash expandem de formas diferentes)")
         elif c in "'\"":
             q = c
         elif c in " \t\n;&|()<>":

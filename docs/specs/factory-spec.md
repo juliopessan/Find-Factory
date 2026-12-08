@@ -58,6 +58,14 @@ Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acomp
 | Execucao real de testes | `evidence --kind ci --ref <URL da execucao>` | | | CI: `product-tests`/`factory-tests` (ver `ci-cd.md`) |
 | Docs (OpenWiki) atuam DEPOIS do QA | `docs_after_qa`: `plan` exige a fatia `docs:openwiki/`; `move review` exige `openwiki-update` do papel `docs`, mais novo que o ultimo QA/Security; `ingest` do docs so com o card em `qa` | `scope_guard`: com o card em `qa` so se escreve na fatia de dono `docs`; em `build` so nas fatias de codigo | | `openwiki_*` (MCP) so no agente `docs` |
 
+### Cobertura e posicao da revisao (FF-002)
+
+Duas regras deterministicas no `ingest` de `pr-review`, quando o diff e informado (`ingest --diff <arquivo de diff unificado>`):
+1. **Cobertura**: `files_reviewed` (campo do schema, lista de caminhos) deve conter todo arquivo do diff; faltou algum = relatorio recusado, nada gravado (ingest atomico).
+2. **Posicao**: todo `findings[].where` no formato `arquivo:linha` deve apontar para arquivo do diff e linha dentro de um hunk (lado novo); fora do diff = recusado (reduz position drift). `where` sem `:linha` nao e checado.
+
+Onde: `validate_report`/`ingest` em `factory/factory.py` (parametro `diff` e flag `--diff` do subcomando `ingest`) e o mesmo caminho em `factory/mcp_server.py` (`factory_ingest_report`, argumento de diff). Testes: `tests/test_ingest_review.py`. Pendente de aplicacao humana: a mudanca em `factory/` (area protegida); ate la os testes dependentes ficam com skip documentado.
+
 ## Evidencia
 
 `kind` diz **como** foi observado: `read` (lido no codigo/diff), `ci` (resultado de CI, ref em URL), `observed` (execucao observada, ref em URL), `operator` (humano rodou fora da Factory).

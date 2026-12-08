@@ -43,6 +43,7 @@
       }
     },
     "files_changed": {"type": "array", "items": {"type": "string"}, "description": "So o builder. Conferido contra as fatias do card; fora do escopo vira FAIL 'escopo-do-builder'."},
+    "files_reviewed": {"type": "array", "items": {"type": "string"}, "description": "So o pr-review. Todo arquivo do diff revisado; o ingest com --diff recusa se nao cobrir todos os arquivos do diff."},
     "slices": {"type": "array", "items": {"type": "string", "pattern": "^(frontend|backend|integrations|docs):.+"}, "description": "So o architect: dono:caminho[,caminho]."},
     "not_verified": {"type": "array", "items": {"type": "string"}, "description": "Tudo que o agente NAO conseguiu ou NAO podia verificar."}
   },

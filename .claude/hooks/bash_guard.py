@@ -641,7 +641,9 @@ def _check_path(a, ctx, role):
         import glob as _glob
         base = str(ctx.cwd or PROJECT)
         pat = a if os.path.isabs(a) else os.path.join(base, a)
-        head = re.split(r"[*?\[]", pat, maxsplit=1)[0]
+        head, tail = (re.split(r"[*?\[]", pat, maxsplit=1) + [""])[:2]
+        if ".." in tail.replace("\\", "/").split("/"):
+            strict_fail(f"'..' depois de glob nao e permitido (o padrao pode apontar para fora): {a}", role)
         for p in [os.path.dirname(head) or "/"] + _glob.glob(pat):
             _check_path_one(p, a, ctx, role)
         return
@@ -657,6 +659,8 @@ def _check_path_one(a, shown, ctx, role):
             strict_fail(f"leitura fora das raizes de trabalho (projeto, ../wt, /tmp): {shown}", role)
         if _is_tmp_listing(real):
             strict_fail(f"listar {shown} nao e permitido (so arquivos nomeados em /tmp)", role)
+        if SENSITIVE_READ_RE.search(real.replace(os.sep, "/")):
+            strict_fail(f"leitura de arquivo sensivel (.env, chaves, credenciais): {shown}", role)
 
 
 def reader_check(name, args, ctx, role):
@@ -785,8 +789,15 @@ def strict_check(segs, ctx, text):
     role = ctx.role
     if "$(" in text or "`" in text:
         strict_fail("substituicao de comando ($(...) ou crase) nao e permitida", role)
-    if "$'" in text or '$"' in text:
-        strict_fail("aspas $'...' e $\"...\" nao sao permitidas no estrito: o guard nao modela os escapes delas", role)
+    free = _unquoted(text)
+    for k in free:
+        if text[k] == "$" and text[k + 1:k + 2] in ("'", '"'):
+            strict_fail("aspas $'...' e $\"...\" nao sao permitidas no estrito: o guard nao modela os escapes delas", role)
+    # expansao de chaves ({a,b} ou {a..b}) so existe FORA de aspas; o bash a expande e o guard veria o texto literal
+    masked = "".join(c if i in free else " " for i, c in enumerate(text))
+    if re.search(r"\{[^{}\s]*(,|\.\.)[^{}\s]*\}", masked):
+        strict_fail("expansao de chaves {a,b} / {a..b} nao e permitida no estrito: o guard checaria o texto literal, "
+                    "nao os caminhos que o bash vai expandir", role)
     can_tmp = role in ("pr-review", "integrations")
     cd_seen = any(s["argv"] and posixpath.basename(s["argv"][0]) in ("cd", "pushd", "popd") for s in segs)
     for seg in segs:

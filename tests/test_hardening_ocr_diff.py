@@ -44,10 +44,11 @@ class OcrGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT) as d:
             link = Path(d) / "ln"
             try:
-                link.symlink_to("/etc/hostname")
-            except OSError:
+                link.symlink_to(os.path.realpath(sys.executable))
+            except (OSError, NotImplementedError):
                 self.skipTest("sem symlink")
-            self.assertEqual(guard("ocr delegate rule " + os.path.relpath(link, ROOT)), 2)
+            rel = os.path.relpath(link, ROOT).replace(os.sep, "/")
+            self.assertEqual(guard("ocr delegate rule " + rel), 2)
 
     def test_denied_process_substitution_both_modes(self):
         for c in ("cat <(git push --force)", "echo >(cat)", "ocr delegate rule <(python3 evil.py)",

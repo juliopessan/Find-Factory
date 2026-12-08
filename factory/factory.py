@@ -17,6 +17,7 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import sys
 import unicodedata
 from datetime import datetime, timezone
@@ -58,7 +59,9 @@ ROLE_PASS_KINDS = {"qa": {"read", "ci"}, "security": {"read"}, "pr-review": {"re
 FORBIDDEN_WRITE = (".git", ".github", ".claude", "factory", ".mcp.json", "claude.md")
 MAX_WAVE = 5
 MAX_ATTEMPTS = 2
-DEFAULT_CONFIG = {"docs_after_qa": False, "wiki_dir": "openwiki"}
+DEFAULT_CONFIG = {"docs_after_qa": False, "wiki_dir": "openwiki",
+                  "review_diff_from_branch": False, "base_branch": "origin/main"}
+REPO = Path(__file__).resolve().parent.parent  # raiz do repositorio (git)
 DOCS_CHECK = "openwiki-update"
 
 SECRET_RE = re.compile(
@@ -418,33 +421,82 @@ def validate_report(card_id, report):
         need(files is None, "files_changed so vale para builder e docs")
 
 
-_DIFF_FILE_RE = re.compile(r"^diff --git a/.* b/(.*)$")
-_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _WHERE_RE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
+
+
+def _diff_path(part):
+    """'b/x', '"b/x y"' ou 'b/x\t' -> 'x' / 'x y'. None se nao tiver o prefixo b/ (ex.: --no-prefix)."""
+    part = part.rstrip("\t")
+    if len(part) >= 2 and part[0] == part[-1] == '"':
+        part = part[1:-1]
+    return part[2:] if part.startswith("b/") else None
 
 
 def diff_new_ranges(diff):
     """{arquivo: [(ini, fim), ...]} com as linhas do lado NOVO de cada hunk de um diff unificado.
-    Arquivo sem hunk (binario, renomeado, removido) entra com lista vazia: conta como coberto."""
+    Arquivo sem hunk (binario, renomeado, removido) entra com lista vazia: conta como coberto.
+    Dentro de um hunk as linhas sao consumidas pela CONTAGEM do cabecalho (@@ -a,b +c,d @@): uma linha
+    adicionada com texto '++ b/x' (que o diff mostra como '+++ b/x') nao troca o arquivo corrente."""
     files, cur = {}, None
+    old_left = new_left = 0
     for line in diff.splitlines():
-        m = _DIFF_FILE_RE.match(line)
-        if m:
-            cur = m.group(1)
-            files.setdefault(cur, [])
-        elif line.startswith("+++ b/"):
-            cur = line[6:]
-            files.setdefault(cur, [])
+        if old_left > 0 or new_left > 0:
+            tag = line[:1]
+            if tag == "+":
+                new_left -= 1
+            elif tag == "-":
+                old_left -= 1
+            elif tag == "\\":
+                pass  # '\ No newline at end of file'
+            else:  # contexto (inclusive linha vazia que algum editor cortou)
+                old_left -= 1
+                new_left -= 1
+            continue
+        if line.startswith("diff --git "):
+            k = max(line.rfind(' b/'), line.rfind(' "b/'))
+            cur = _diff_path(line[k + 1:]) if k != -1 else None
+            if cur is not None:
+                files.setdefault(cur, [])
+        elif line.startswith("+++ "):
+            rest = line[4:]
+            if rest.rstrip("\t") != "/dev/null":
+                name = _diff_path(rest)
+                if name is not None:
+                    cur = name
+                    files.setdefault(cur, [])
         elif cur is not None and (h := _HUNK_RE.match(line)):
-            start, count = int(h.group(1)), int(h.group(2) if h.group(2) is not None else 1)
-            if count:
-                files[cur].append((start, start + count - 1))
+            old_left = int(h.group(1)) if h.group(1) is not None else 1
+            start_new = int(h.group(2))
+            new_left = int(h.group(3)) if h.group(3) is not None else 1
+            if new_left:
+                files[cur].append((start_new, start_new + new_left - 1))
     return files
+
+
+def review_diff_for(card_id):
+    """Diff do card derivado do git (base...factory/<id>), nao de texto livre do chamador."""
+    cfg = config()
+    last = ""
+    for head in (f"factory/{card_id}", f"origin/factory/{card_id}"):
+        ok = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet", head],
+                            capture_output=True, text=True, timeout=30)
+        if ok.returncode != 0:
+            continue
+        r = subprocess.run(["git", "-C", str(REPO), "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+                            f"{cfg['base_branch']}...{head}"], capture_output=True, text=True, timeout=120)
+        if r.returncode == 0:
+            return r.stdout
+        last = r.stderr.strip()[:200]
+    raise FactoryError("review_diff_from_branch: nao consegui derivar o diff de "
+                       f"{cfg['base_branch']}...factory/{card_id} ({last or 'branch ausente'})")
 
 
 def check_review_against_diff(report, diff):
     """Cobertura e posicao de um relatorio de pr-review contra o diff (FF-002). Levanta FactoryError."""
     ranges = diff_new_ranges(diff)
+    if not ranges:
+        raise FactoryError("relatorio invalido: diff vazio ou sem arquivos reconhecidos (cabecalhos a/ b/)")
     norm = lambda p: p[2:] if p.startswith("./") else p  # noqa: E731
     reviewed = report.get("files_reviewed")
     if reviewed is None:
@@ -454,9 +506,11 @@ def check_review_against_diff(report, diff):
         raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
     for f in report.get("findings", []):
         where = f.get("where", "")
+        if not where:
+            continue  # achado geral, sem localizacao
         m = _WHERE_RE.match(where)
         if not m:
-            continue  # sem arquivo:linha nao ha o que conferir
+            raise FactoryError(f"relatorio invalido: where deve ser 'arquivo:linha' (ou vazio): {where!r}")
         path, lo = norm(m.group(1)), int(m.group(2))
         hi = int(m.group(3) or lo)
         if path not in ranges:
@@ -470,8 +524,11 @@ def ingest(card_id, report, actor=None, diff=None):
     valida tudo antes de gravar qualquer coisa. Com `diff` (texto unificado), pr-review tambem
     precisa cobrir todos os arquivos do diff e citar so linhas dentro dos hunks (FF-002)."""
     validate_report(card_id, report)
-    if diff is not None and report["role"] == "pr-review":
-        check_review_against_diff(report, diff)
+    if report["role"] == "pr-review":
+        if config()["review_diff_from_branch"]:
+            diff = review_diff_for(card_id)  # o diff do chamador (texto livre) e ignorado
+        if diff is not None:
+            check_review_against_diff(report, diff)
     c = load(card_id)
     require_mutable(c)
     role = report["role"]

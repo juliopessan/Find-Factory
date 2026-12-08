@@ -1,4 +1,6 @@
 {
   "docs_after_qa": true,
-  "wiki_dir": "openwiki"
+  "wiki_dir": "openwiki",
+  "review_diff_from_branch": true,
+  "base_branch": "origin/main"
 }

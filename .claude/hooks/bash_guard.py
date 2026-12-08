@@ -502,6 +502,8 @@ def analyze_argv(argv, ctx, seg):
         return
     if name in ("source", ".", "alias", "unalias"):
         deny(f"{name}: carrega comandos nao verificaveis / redefine comandos")
+    if name == "ocr" and args[:2] not in (["delegate", "preview"], ["delegate", "rule"]):
+        deny("ocr so em modo delegacao (delegate preview|rule): review/scan/config usam chave de modelo e enviam codigo a terceiros")
     if name == "git":
         check_git_main(argv, ctx)
     elif name == "gh":
@@ -645,7 +647,7 @@ def strict_check(segs, ctx, text):
         elif name == "gh":
             strict_gh(argv, role)
         elif name == "ocr":
-            strict_ocr(args, role)
+            strict_ocr(argv, role, ctx.cwd)
         elif name == "az":
             t = [a.casefold() for a in args[:3]]
             if not (role == "integrations" and t[:2] == ["boards", "work-item"] and t[2:3] and t[2] in ("create", "show")):
@@ -672,20 +674,32 @@ def strict_check(segs, ctx, text):
             strict_fail(f"comando '{name}' fora da lista de permissao do papel", role)
 
 
-def strict_ocr(args, role):
+OCR_META_RE = re.compile(r"[*?\[\]{}~$`!#\\]")  # o shell expande isto: a checagem literal nao enxerga o resultado
+
+
+def strict_ocr(argv, role, cwd=None):
     """`ocr` (open-code-review) so em modo delegacao e so para pr-review (FF-001): `ocr delegate preview`
     (sem opcoes) e `ocr delegate rule <arquivo>...`. review/scan (modo nativo: chave de modelo e codigo enviado
-    a terceiros), config, session e qualquer opcao de saida (--output) ficam negados."""
+    a terceiros), config, session e qualquer opcao de saida (--output) ficam negados. O executavel precisa ser
+    o nome literal `ocr` (nada de ./ocr, src/ocr: seria um binario vindo do PR revisado) e cada arquivo de `rule`
+    precisa resolver (realpath, inclusive symlink) para dentro do projeto e fora de arquivo sensivel."""
     if role != "pr-review":
         strict_fail("ocr so e permitido ao papel pr-review", role)
+    if argv[0] != "ocr":
+        strict_fail("ocr so pelo nome literal 'ocr' (sem caminho: ./ocr, src/ocr)", role)
+    args = argv[1:]
     if args[:2] == ["delegate", "preview"] and len(args) == 2:
         return
     if args[:2] == ["delegate", "rule"] and len(args) >= 3:
-        files = args[2:]
-        if all(not a.startswith("-") and not a.startswith("/") and ".." not in Path(a).parts
-               and not dynamic(a) and not SENSITIVE_READ_RE.search(a) for a in files):
-            return
-        strict_fail("ocr delegate rule so aceita caminhos relativos do repositorio (sem opcoes, '..' ou arquivo sensivel)", role)
+        proj = os.path.realpath(str(PROJECT))
+        for a in args[2:]:
+            real = os.path.realpath(os.path.join(str(cwd or PROJECT), a))
+            if (a.startswith("-") or a.startswith("/") or ".." in Path(a).parts or dynamic(a) or OCR_META_RE.search(a)
+                    or SENSITIVE_READ_RE.search(a) or SENSITIVE_READ_RE.search(real)
+                    or not (real == proj or real.startswith(proj + os.sep))):
+                strict_fail("ocr delegate rule so aceita caminhos relativos literais dentro do projeto "
+                            "(sem opcao, '..', glob/chave/til, symlink para fora ou arquivo sensivel)", role)
+        return
     strict_fail("ocr so permite `ocr delegate preview` e `ocr delegate rule <arquivos>`", role)
 
 

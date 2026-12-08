@@ -635,22 +635,35 @@ def _in_roots(real):
 
 
 def _check_path(a, ctx, role):
-    """Posicional de leitor: dentro das raizes (realpath: symlink de nome simples tambem), sem '~', sem listar /tmp."""
+    """Posicional de leitor: dentro das raizes (realpath: symlink de nome simples tambem), sem '~', sem listar /tmp.
+    Com glob (* ? [), checa o padrao e cada caminho que o shell vai expandir."""
+    if re.search(r"[*?\[]", a):
+        import glob as _glob
+        base = str(ctx.cwd or PROJECT)
+        pat = a if os.path.isabs(a) else os.path.join(base, a)
+        head = re.split(r"[*?\[]", pat, maxsplit=1)[0]
+        for p in [os.path.dirname(head) or "/"] + _glob.glob(pat):
+            _check_path_one(p, a, ctx, role)
+        return
+    _check_path_one(a, a, ctx, role)
+
+
+def _check_path_one(a, shown, ctx, role):
     if a.startswith("~"):
         strict_fail("leitura em '~' (home) nao permitida: so projeto, ../wt e /tmp", role)
     if "/" in a or a.startswith(".") or os.path.lexists(os.path.join(str(ctx.cwd or PROJECT), a)):
         real = os.path.realpath(os.path.join(str(ctx.cwd or PROJECT), a))
         if not _in_roots(real):
-            strict_fail(f"leitura fora das raizes de trabalho (projeto, ../wt, /tmp): {a}", role)
+            strict_fail(f"leitura fora das raizes de trabalho (projeto, ../wt, /tmp): {shown}", role)
         if _is_tmp_listing(real):
-            strict_fail(f"listar {a} nao e permitido (so arquivos nomeados em /tmp)", role)
+            strict_fail(f"listar {shown} nao e permitido (so arquivos nomeados em /tmp)", role)
 
 
 def reader_check(name, args, ctx, role):
     """Leitor do estrito: conjunto FECHADO de opcoes (strict_allowlist.json) e posicionais validados."""
     readers = STRICT_TABLE.get("readers")
-    if readers is None:
-        return  # tabela ausente: comportamento anterior
+    if not isinstance(readers, dict):
+        strict_fail("strict_allowlist.json ausente ou invalido: leitores negados (falha fechada)", role)
     if name == "find":
         return find_check(args, ctx, role)
     if name == "sed":  # forma unica, validada adiante; so confere os caminhos
@@ -772,6 +785,8 @@ def strict_check(segs, ctx, text):
     role = ctx.role
     if "$(" in text or "`" in text:
         strict_fail("substituicao de comando ($(...) ou crase) nao e permitida", role)
+    if "$'" in text or '$"' in text:
+        strict_fail("aspas $'...' e $\"...\" nao sao permitidas no estrito: o guard nao modela os escapes delas", role)
     can_tmp = role in ("pr-review", "integrations")
     cd_seen = any(s["argv"] and posixpath.basename(s["argv"][0]) in ("cd", "pushd", "popd") for s in segs)
     for seg in segs:
@@ -806,18 +821,7 @@ def strict_check(segs, ctx, text):
             ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
             continue
         if name in FILE_READERS or name == "date":
-            if STRICT_TABLE.get("readers") is not None:
-                reader_check(name, args, ctx, role)
-            else:  # tabela ausente: checagem anterior
-                for a in args:
-                    if a.startswith("-"):
-                        continue
-                    if a.startswith("~"):
-                        strict_fail("leitura em '~' (home) nao permitida: so projeto, ../wt e /tmp", role)
-                    if "/" in a or a.startswith("."):
-                        real = os.path.realpath(os.path.join(str(ctx.cwd or PROJECT), a))
-                        if not any(real == r or real.startswith(r + os.sep) for r in read_roots()):
-                            strict_fail(f"leitura fora das raizes de trabalho (projeto, ../wt, /tmp): {a}", role)
+            reader_check(name, args, ctx, role)
         if name in READ_CMDS:
             if name == "sed" and not (len(args) >= 3 and args[0] == "-n" and re.fullmatch(r"\d+(,(\d+|\$))?p", args[1])):
                 strict_fail("sed so como `sed -n 'N,Mp' arquivo`", role)

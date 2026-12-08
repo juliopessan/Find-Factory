@@ -52,7 +52,8 @@ WRITE_REDIR = {">", ">>", ">|", "&>", "&>>"}
 REDIR_RE = re.compile(r"^(>>?|>\||>&|&>>?|<<<?|<&?|<)$")
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
 SENSITIVE_READ_RE = re.compile(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|id_(rsa|ed25519|ecdsa)[^/]*|\.netrc|\.git-credentials"
-                               r"|\.ccr|\.aws|\.ssh|\.npmrc|\.pypirc|credentials(\.json)?)(/|$)", re.I)
+                               r"|\.ccr|\.aws|\.ssh|\.npmrc|\.pypirc|credentials(\.json)?"
+                               r"|\.docker|\.kube|\.gnupg|\.config/gh|\.git/config)(/|$)", re.I)
 STATE_NAMES = ("cards", "specs", "reports", "trail.jsonl", "dispatch.jsonl", ".lock")
 GH_DENY_GROUPS = {"release", "secret", "variable", "auth", "ssh-key", "gpg-key", "extension", "alias",
                   "codespace", "ruleset", "cache"}
@@ -632,7 +633,7 @@ def strict_check(segs, ctx, text):
         if name in READ_CMDS and any(SENSITIVE_READ_RE.search(a) for a in args):
             strict_fail("leitura de arquivo sensivel (.env, chaves, credenciais)", role)
         if name == "cd":
-            if len(args) != 1 or args[0] == "-" or args[0].startswith("~") or dynamic(args[0]) or OCR_META_RE.search(args[0]):
+            if len(args) != 1 or args[0].startswith(("-", "~")) or dynamic(args[0]) or OCR_META_RE.search(args[0]):
                 strict_fail("cd so com UM caminho literal (sem argumento, '~', '-', variavel ou glob): o guard "
                             "precisa saber para onde o shell vai", role)
             ctx.cwd = Path(pjoin(ctx.cwd or PROJECT, args[0]))
@@ -649,7 +650,7 @@ def strict_check(segs, ctx, text):
         elif name == "gh":
             strict_gh(argv, role)
         elif name == "ocr":
-            strict_ocr(argv, role, ctx.cwd)
+            strict_ocr(argv, role, ctx.cwd, text)
         elif name == "az":
             t = [a.casefold() for a in args[:3]]
             if not (role == "integrations" and t[:2] == ["boards", "work-item"] and t[2:3] and t[2] in ("create", "show")):
@@ -679,7 +680,7 @@ def strict_check(segs, ctx, text):
 OCR_META_RE = re.compile(r"[*?\[\]{}~$`!#\\]")  # o shell expande isto: a checagem literal nao enxerga o resultado
 
 
-def strict_ocr(argv, role, cwd=None):
+def strict_ocr(argv, role, cwd=None, text=""):
     """`ocr` (open-code-review) so em modo delegacao e so para pr-review (FF-001): `ocr delegate preview`
     (sem opcoes) e `ocr delegate rule <arquivo>...`. review/scan (modo nativo: chave de modelo e codigo enviado
     a terceiros), config, session e qualquer opcao de saida (--output) ficam negados. O executavel precisa ser
@@ -689,6 +690,9 @@ def strict_ocr(argv, role, cwd=None):
         strict_fail("ocr so e permitido ao papel pr-review", role)
     if argv[0] != "ocr":
         strict_fail("ocr so pelo nome literal 'ocr' (sem caminho: ./ocr, src/ocr)", role)
+    if re.search(r"\b(cd|pushd|popd)\b|[()]", text):
+        strict_fail("ocr nao pode vir no mesmo comando que cd/pushd/popd ou parenteses: um cd que falha, um subshell "
+                    "ou um pipe fazem o cwd do guard divergir do do shell", role)
     args = argv[1:]
     if args[:2] == ["delegate", "preview"] and len(args) == 2:
         return
@@ -775,9 +779,10 @@ def analyze(cmd, ctx):
     if STRONG_SECRET_RE.search("".join(tokens)) or any(STRONG_SECRET_RE.search(t) for t in tokens):
         deny("segredo detectado no comando")
     # substituicao de processo <(...) / >(...): o shell executa o conteudo e nenhum dos modos o analisa.
-    # Aspas simples e duplas deixam o texto literal, entao so conta fora delas.
-    if re.search(r"[<>]\(", re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", text)):
-        deny("substituicao de processo <(...) / >(...) nao e permitida: o conteudo nao e analisavel")
+    # Vale para o texto INTEIRO, inclusive entre aspas: tentar distinguir 'literal' de 'executavel' com regex
+    # e contornavel (ex.: \' fora de aspas). Texto literal com '<(' deve ser reescrito (ex.: arquivo em /tmp).
+    if re.search(r"[<>]\(", text):
+        deny("substituicao de processo <(...) / >(...) nao e permitida (nem entre aspas): o conteudo nao e analisavel")
     segs = segments(tokens)
     if ctx.strict:
         strict_check(segs, ctx, text)

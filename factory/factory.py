@@ -497,16 +497,22 @@ def review_diff_for(card_id):
     if not isinstance(base, str) or not _REF_RE.fullmatch(base) or ".." in base:
         raise FactoryError(f"base_branch invalido (so letras, digitos, . _ / -, sem '-' inicial nem '..'): {base!r}")
 
-    def sha(ref):
-        r = _git("rev-parse", "--verify", "--quiet", ref + "^{commit}", timeout=30)
-        return r.stdout.decode().strip() if r.returncode == 0 else None
+    def sha(name):
+        # refs explicitas: uma tag homonima ("factory/FF-001") nao pode ganhar da branch
+        for ns in ("refs/heads/", "refs/remotes/"):
+            r = _git("rev-parse", "--verify", "--quiet", ns + name + "^{commit}", timeout=30)
+            if r.returncode == 0:
+                return r.stdout.decode().strip()
+        return None
 
     b = sha(base)
     h = sha(f"factory/{card_id}") or sha(f"origin/factory/{card_id}")
     if not b or not h:
         raise FactoryError(f"review_diff_from_branch: ref ausente ({base} / factory/{card_id})")
     span = f"{b}...{h}"
-    d = _git("-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", span)
+    d = _git("-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+             "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+             "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short", span)
     n = _git("diff", "--name-only", "-z", "--no-ext-diff", "--no-renames", span)
     if d.returncode or n.returncode:
         raise FactoryError(f"review_diff_from_branch: git diff falhou em {base}...factory/{card_id}")
@@ -533,7 +539,7 @@ def check_review_against_diff(report, diff, names=None):
     missing = sorted(set(ranges) - {norm(x) for x in reviewed})
     if missing:
         raise FactoryError(f"relatorio invalido: files_reviewed nao cobre o diff (faltam: {', '.join(missing)})")
-    for sensitive in (p for p in SENSITIVE_REVIEW_FILES if p in ranges):
+    for sensitive in sorted(p for p in ranges if p in SENSITIVE_REVIEW_FILES or p.startswith("tools/")):
         # o PR altera o proprio arquivo/codigo das regras de revisao: achado medium (ou pior) obrigatorio
         if not any(f.get("severity") in ("medium", "high", "blocker", "critical")
                    and (_WHERE_RE.match(f.get("where", "")) or [None, ""])[1] == sensitive

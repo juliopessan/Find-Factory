@@ -55,15 +55,29 @@ class OcrGuard(unittest.TestCase):
             for strict in (True, False):
                 self.assertEqual(guard(c, role="qa", strict=strict), 2, f"{strict}: {c}")
 
-    def test_quoted_process_substitution_text_is_literal(self):
-        self.assertEqual(guard("echo '<(literal)'", role="qa"), 0)
-        self.assertEqual(guard('echo "<(literal)"', role="qa"), 0)
+    def test_process_substitution_denied_even_quoted_or_escaped(self):
+        # a remocao de trechos entre aspas era contornavel; agora o texto inteiro conta
+        for c in ("echo '<(literal)'", 'echo "<(literal)"', "echo \\' <(git push --force); echo \\'",
+                  "echo $'\\'' <(git push --force); echo $'\\''"):
+            for strict in (True, False):
+                self.assertEqual(guard(c, role="qa", strict=strict), 2, f"{strict}: {c}")
 
     def test_strict_cd_must_be_literal(self):
         for c in ("cd; ocr delegate rule .config/gh/hosts.yml", "cd ~; cat x", "cd $HOME; cat x", "cd -; cat x",
-                  "cd src docs; cat x", "cd *; cat x"):
+                  "cd src docs; cat x", "cd *; cat x", "cd -P; cat x", "cd -L; cat x", "cd --; cat x"):
             self.assertEqual(guard(c), 2, c)
-        self.assertEqual(guard("cd src; ocr delegate rule a.py"), 0)
+        self.assertEqual(guard("cd src; cat x", role="qa"), 0)
+
+    def test_ocr_never_together_with_cd_or_subshell(self):
+        for c in ("cd src; ocr delegate rule a.py", "cd naoexiste; ocr delegate rule link/x",
+                  "( cd src ); ocr delegate rule a.py", "pushd src; ocr delegate rule a.py",
+                  "cd src && ocr delegate preview"):
+            self.assertEqual(guard(c), 2, c)
+        self.assertEqual(guard("ocr delegate rule a.py"), 0)
+
+    def test_more_credential_paths_are_sensitive(self):
+        for p in (".config/gh/hosts.yml", ".git/config", ".docker/config.json", ".kube/config", ".gnupg/x"):
+            self.assertEqual(guard("cat " + p, role="qa"), 2, p)
 
     def test_main_mode_denies_native(self):
         for c in ("ocr review", "ocr scan", "ocr config provider", "src/ocr review"):

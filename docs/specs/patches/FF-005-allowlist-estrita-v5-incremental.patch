@@ -87,7 +87,7 @@ index 7b4a72f..7073721 100644
      for seg in segs:
 diff --git a/tests/test_strict_allowlist_v5.py b/tests/test_strict_allowlist_v5.py
 new file mode 100644
-index 0000000..2e12067
+index 0000000..4922e6f
 --- /dev/null
 +++ b/tests/test_strict_allowlist_v5.py
 @@ -0,0 +1,54 @@
@@ -133,7 +133,7 @@ index 0000000..2e12067
 +    def test_inside_quotes_stays_literal(self):
 +        for c in ("grep -n 'a\\.b' README.md", "grep -n 'foo$' README.md", 'grep "x$" README.md', "jq '{a: .b, c: 1}' /tmp/x.json",
 +                  'grep -E "x{1,2}" README.md', "grep -n 'a#b' README.md", "gh api repos/{owner}/{repo}/pulls",
-+                  "grep -E 'a|b' README.md", 'printf "%s\\n" ok', "cat ../README.md"):
++                  "grep -E 'a|b' README.md", 'printf "%s\\n" ok', "cat docs/../README.md"):
 +            role = "pr-review" if c.startswith("gh") else "qa"
 +            self.assertEqual(guard(c, role), 0, c)
 +

@@ -60,11 +60,15 @@ Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acomp
 
 ### Cobertura e posicao da revisao (FF-002)
 
-Duas regras deterministicas no `ingest` de `pr-review`, quando o diff e informado (`ingest --diff <arquivo de diff unificado>`):
-1. **Cobertura**: `files_reviewed` (campo do schema, lista de caminhos) deve conter todo arquivo do diff; faltou algum = relatorio recusado, nada gravado (ingest atomico).
-2. **Posicao**: todo `findings[].where` no formato `arquivo:linha` deve apontar para arquivo do diff e linha dentro de um hunk (lado novo); fora do diff = recusado (reduz position drift). `where` sem `:linha` nao e checado.
+Regras deterministicas no `ingest` de `pr-review` quando ha diff (codigo mesclado em `factory/factory.py`: `review_diff_for`, `check_review_against_diff`, `diff_new_ranges`):
 
-Onde: `validate_report`/`ingest` em `factory/factory.py` (parametro `diff` e flag `--diff` do subcomando `ingest`) e o mesmo caminho em `factory/mcp_server.py` (`factory_ingest_report`, argumento de diff). Testes: `tests/test_ingest_review.py`. Pendente de aplicacao humana: a mudanca em `factory/` (area protegida); ate la os testes dependentes ficam com skip documentado.
+- **Origem do diff**: a derivacao pelo git e OPCIONAL, controlada por `review_diff_from_branch` (padrao `false` em `factory/config.json`). Desligada, vale o diff informado pelo chamador (`ingest --diff <arquivo>` / argumento de diff do MCP). Ligada, `--diff`/`diff` do chamador sao IGNORADOS e o diff vem de `base...factory/<id>` (`base_branch`), com refs explicitas resolvidas para SHA (`refs/heads/`, `refs/remotes/`; uma tag homonima nao ganha) e limite de tamanho.
+1. **Diff valido**: diff vazio ou sem arquivos reconhecidos (cabecalhos a/ b/) = recusado. Os arquivos lidos pelo parser sao cruzados com `git diff --name-only -z`; divergencia = recusado.
+2. **Cobertura**: `files_reviewed` (campo do schema) e obrigatorio quando ha diff e deve conter todo arquivo do diff; faltou algum = relatorio recusado, nada gravado (ingest atomico).
+3. **Posicao**: `findings[].where` deve ser vazio (achado geral) ou `arquivo:linha` (ou `arquivo:ini-fim`) apontando para arquivo do diff e linha dentro de um hunk (lado novo); outro formato, arquivo fora do diff ou linha fora dos hunks = recusado (reduz position drift). So `where` vazio dispensa a checagem.
+4. **Arquivos sensiveis**: se o diff toca `docs/specs/review-rules.json` ou `tools/review_rules.py` (o PR altera as proprias regras de revisao), e obrigatorio um achado `medium` (ou maior) com `where` nesse arquivo (`arquivo:linha`). Se o arquivo sensivel nao tem hunk (apagado, binario, so modo), o `where` e o caminho sem linha.
+
+Onde: `validate_report`/`ingest` em `factory/factory.py` e o mesmo caminho em `factory/mcp_server.py` (`factory_ingest_report`). Testes: `tests/test_ingest_review.py`.
 
 ## Evidencia
 

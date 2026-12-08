@@ -1,9 +1,8 @@
 """bash_guard em modo ESTRITO para `ocr` (card FF-001, docs/specs/ocr-delegate.md).
 
-ATENCAO: o teste de 'permitido' FALHA ate a parte protegida entrar: um humano precisa aplicar
-o ramo `ocr` em strict_check de .claude/hooks/bash_guard.py. Hoje todo `ocr` cai em
-"comando fora da lista de permissao" (negado). Os testes de negado ja passam.
-Precisa ser estrito (agent_id + agent_type): no modo principal o guard e lista negra e NAO nega `ocr review`.
+A parte protegida ja esta na main: `strict_ocr` em .claude/hooks/bash_guard.py (modo estrito) e a negacao de
+`ocr review|scan|config` no modo principal (main_check). Os testes de 'permitido' e de negado passam.
+Estes testes usam o modo estrito (agent_id + agent_type).
 """
 import json
 import os

@@ -10,6 +10,7 @@ Cada regra nasceu de um atrito observado no ciclo real FF-001..FF-003.
 3. **Reduzir num unico escritor.** Os agentes *reportam* (JSON); so o chief-of-staff *registra* (`ingest`). Um escritor de estado = sem corrida e sem evidencia inventada.
 4. **Verificar com olhos independentes.** Quem constroi nao revisa: QA, Security e PR Review leem em contexto proprio, sem ver o raciocinio do builder.
 5. **Evidencia, nao afirmacao.** "Lido" e "executado" sao tipos diferentes (`kind`). Nada vira PASS sem `ref`.
+6. **Abrir o PR cedo, em rascunho.** Logo apos o build, `integrations` abre issue e PR em rascunho (base = branch padrao; empilhado: base = branch do pai). O CI roda antes da verificacao: QA e Security leem os check-runs do PR (somente leitura, `kind=ci` com a URL do job; `PASS` so com `conclusion=success` da execucao valida, `cancelled` nao conta, o log diz se o teste rodou ou foi pulado). Ordem: build -> PR em rascunho -> CI -> QA/Security -> docs (as paginas entram no mesmo PR) -> review -> gate 2 -> entrega registrada -> gate 3. Colunas, gates e comandos nao mudam.
 
 ## 2. Paralelismo
 
@@ -33,6 +34,8 @@ Teto: **5 agentes de construcao por onda** (`MAX_WAVE`). Telemetria: hooks `Suba
 ## 4. Resultado: o que significa "pronto"
 
 Pronto = card em `done` com **desfecho calculado**, gates registrados, entrega com URL real e trilha integra (`verify-trail`). Nunca "o agente disse que funcionou".
+
+Fechamento: o PR ja existe (em rascunho) desde o build. O gate 2 autoriza o **registro da entrega** (`delivery`, com o card em `review`) e a promocao do PR a pronto para revisao (acao humana); **nao e merge** e a Factory nao tem merge. O gate 3 exige confirmar o merge real no GitHub antes de aprovar. Riscos: um FAIL gera push extra e novo CI na mesma branch; o `docs` entra no PR depois do QA e roda de novo se o QA rodar de novo; um `rework` volta a `build` com o mesmo PR aberto.
 
 ## 5. Falha: tentar de novo com limite
 

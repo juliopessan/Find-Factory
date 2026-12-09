@@ -276,11 +276,13 @@ Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira 
 
 ```
 .claude/agents/      10 papéis (chief-of-staff, architect, frontend, backend, builder, qa, security, pr-review, integrations, docs)
-.claude/hooks/       bash_guard · scope_guard · prompt_guard · session_start · dispatch_log
+.claude/hooks/       bash_guard (+ strict_allowlist.json, modo estrito dos subagentes) · scope_guard · prompt_guard · session_start · dispatch_log
 .claude/commands/    /factory · /factory-wave · /factory-status
 .github/workflows/   ci · post-merge · openwiki-update
 factory/             factory.py (CLI), mcp_server.py (MCP), openwiki_driver.py (OpenWiki headless), ci_identify.py e ci_lint_workflows.py (CI), config.json, wt.sh
 docs/specs/          factory-spec · harness-playbook · openwiki-integration · ci-cd · agent-report.schema.json
+                     strict-allowlist · ocr-delegate · review-rules.json · licoes-endurecimento-guard · patches/ (alterações protegidas, aplicadas por humano)
+tools/               review_rules.py (regras de revisão por caminho)
                      prd-marketplace-b2b (SPEC padrão) · templates/feature.md
 src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 ```
@@ -288,6 +290,8 @@ src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 ## Limites, ditos com franqueza
 
 - Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
+- O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados. A `main` ainda precisa de proteção de branch (ação humana).
+- Arquivos protegidos (`.claude/`, `factory/`) mudam só por patch em `docs/specs/patches/`, aplicado por um humano; o time deve reiniciar o Claude Code depois de puxar a `main`.
 - A fábrica **não executa** build nem testes do produto: por desenho, tudo o que depende disso fica `NOT_RUN` até alguém (ou um CI) executar.
 - `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
 - Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.

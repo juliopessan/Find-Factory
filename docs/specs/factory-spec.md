@@ -1,6 +1,6 @@
 # Find Factory - especificacao
 
-Fabrica de software agentica do pedido ao PR em rascunho. **Autonomia total entre gates; tres gates humanos.**
+Fabrica de software agentica do pedido ao PR em rascunho (aberto logo apos o build, para o CI rodar antes do QA). **Autonomia total entre gates; tres gates humanos.**
 Este documento e a fonte da verdade das regras; cada regra aponta onde e aplicada por MAQUINA, nao por prompt.
 
 ## Maquina de estados do card
@@ -24,7 +24,26 @@ stateDiagram-v2
     done --> [*]
 ```
 
-Gates (sempre humanos): `implementation` (antes de build), `merge` (libera acompanhamento e entrega; **nunca** um merge), `release` (fecha o card).
+Gates (sempre humanos): `implementation` (antes de build), `merge` (autoriza o REGISTRO DA ENTREGA e a promocao do PR de rascunho a pronto para revisao, acao humana; **nunca** um merge e **nao** a abertura do PR), `release` (fecha o card).
+
+### Ordem do fluxo: PR em rascunho logo apos o build (FF-007)
+
+Nenhuma coluna, gate ou comando de card muda; muda so o momento em que issue e PR sao abertos. Antes, a entrega saia depois do gate 2 e QA/Security liam codigo sem CI. Agora:
+
+1. `build`: o builder entrega dentro das fatias.
+2. `integrations` abre a issue e o PR **em rascunho** (head = branch do card, base = branch padrao; PR empilhado: base = branch do pai).
+3. O CI roda sobre o PR.
+4. `qa` e `security` leem os check-runs do PR (somente leitura) e registram `kind=ci` com a URL do job. `PASS` so com `conclusion=success` da execucao valida; execucao `cancelled` nao conta; o log diz se o teste rodou ou foi pulado (pulado = `NOT_RUN`).
+5. `docs` (OpenWiki) roda **depois do QA**; as paginas entram no mesmo PR (push na branch do card).
+6. `review` e **gate 2** (`merge`): autoriza o registro da entrega (`delivery`, que continua exigindo o card em `review` e o gate aprovado) e a promocao do PR a pronto para revisao. Aprovar o gate 2 **nao e merge**; o PR segue sempre em rascunho ate a acao humana e a Factory nao tem merge.
+7. `delivery` registrado e **gate 3** (`release`), que continua exigindo confirmar o merge real no GitHub antes de aprovar.
+
+Riscos desta ordem:
+
+- Um FAIL gera push extra na mesma branch e um novo CI; o QA le o check-run da nova execucao.
+- As paginas do `docs` entram no PR depois do QA; se o QA rodar de novo depois de um push, o `docs` roda de novo (`docs_after_qa`).
+- Um `rework` volta o card a `build` com o PR aberto; o PR segue o mesmo.
+- Issue e PR existem antes de o card chegar a `review` (o `delivery` so entra em `review` com o gate 2); ate la o PR e rascunho sem entrega registrada.
 
 ### Ajustes da retrospectiva de 07/12/2026 (68 cards num projeto real)
 

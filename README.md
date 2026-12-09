@@ -3,7 +3,7 @@
 **Uma fábrica de software de agentes: do pedido ao pull request em rascunho, com três decisões humanas e nenhuma afirmação sem prova.**
 
 ```
-Pedido → Triagem → Plano → Construção ∥ → QA · Security → Docs (OpenWiki) → PR em rascunho
+Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs (OpenWiki) → Gates 2 e 3
 ```
 
 *Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige evidência — e deixa para você só as decisões que são suas.*
@@ -27,9 +27,9 @@ A fábrica é uma **evolução** desse mesmo caminho, não uma reconstrução. O
 
 ```mermaid
 flowchart LR
-    A[Pedido] --> B["Chief of Staff: triagem, plano e gate 1 humano"] --> C["Construtores em paralelo, presos às suas fatias"] --> D["QA · Security · Docs (OpenWiki): evidência tipada"] --> E["PR em rascunho + gates 2 e 3 humanos"]
+    A[Pedido] --> B["Chief of Staff: triagem, plano e gate 1 humano"] --> C["Construtores em paralelo, presos às suas fatias"] --> P["PR em rascunho logo após o build; o CI roda"] --> D["QA · Security leem o CI; depois Docs (OpenWiki): evidência tipada"] --> E["Gates 2 e 3 humanos (PR segue em rascunho; o merge é seu)"]
     classDef hl fill:#FF5800,stroke:#C43E00,color:#12100E;
-    class B,C,D,E hl;
+    class B,C,P,D,E hl;
 ```
 
 O ciclo, por papel (10 agentes em `.claude/agents/`):
@@ -40,10 +40,11 @@ O ciclo, por papel (10 agentes em `.claude/agents/`):
 | Plano | **Architect** | Fatias com dono e caminho; fatias sobrepostas travam o card |
 | Gate 1 | **Você** | Aprovar exige confirmação (`ask`) e não aceita nome de agente |
 | Construção | **Builder** + donos **Frontend** / **Backend** | Só escreve na própria fatia, com o card em `build`; sem Bash |
-| Verificação | **QA** · **Security** · **PR Review** | Só leem; `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
+| Entrega (abertura) | **Integrations** | Logo após o build: issue / work item e PR **em rascunho**, para o CI rodar antes do QA; nunca merge, nunca approve |
+| Verificação | **QA** · **Security** · **PR Review** | Só leem; leem os check-runs do PR (`kind=ci` com a URL do job); `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
 | Docs | **Docs** + [OpenWiki](https://github.com/juliopessan/openwiki) | Entra **depois do QA**; só escreve em `openwiki/`; sem ele, o card não vai a `review` |
-| Entrega | **Integrations** | Issue / work item e PR **em rascunho**; nunca merge, nunca approve |
-| Gates 2 e 3 | **Você** | O gate 2 libera o acompanhamento, não um merge; o 3 aceita (ou retém) o release |
+| Entrega (registro) | **Chief of Staff** | Com o card em `review` e o gate 2 aprovado, registra a entrega (URLs reais); a Factory não tem merge |
+| Gates 2 e 3 | **Você** | O gate 2 autoriza o registro da entrega e a promoção do PR a pronto para revisão (ação sua), não um merge; o 3 aceita (ou retém) o release e exige confirmar o merge real no GitHub |
 
 Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, sem pisar nos arquivos do outro. Se o QA reprova, o card volta ao builder — no máximo duas vezes; depois, pergunta a você.
 
@@ -210,11 +211,12 @@ Cole o conteúdo de [`docs/pedido-joana.md`](docs/pedido-joana.md) (ou use `/fac
 2. **Especificação** gravada; nada no repositório muda.
 3. **Gate 1** — a fábrica pergunta se libera a implementação. *(Sua decisão.)*
 4. **Plano e construção** — fatias `backend:src/api/`, `frontend:src/ui/` e `docs:openwiki/`; builders em paralelo.
-5. **QA + Security** (+ PR Review) em paralelo, e **só depois o Docs/OpenWiki**.
-6. **Gate 2** — libera o acompanhamento. *(Sua decisão; não é merge.)*
-7. **Entrega** — issue e **PR em rascunho** no GitHub.
-8. **Gate 3** — aceitar o release (desfecho `aceito` ou `aceito-com-ressalvas`) ou reter. *(Sua decisão.)*
-9. **Relatório** em `factory/reports/FF-001.md`, com contexto, critérios, donos, evidência, gates e o próximo passo.
+5. **Abertura do PR** — logo após o build, issue e **PR em rascunho** no GitHub (PR empilhado: base = branch do pai); o CI roda.
+6. **QA + Security** (+ PR Review) em paralelo, lendo os check-runs do PR (`kind=ci` com a URL do job), e **só depois o Docs/OpenWiki** (as páginas entram no mesmo PR). Um FAIL gera push extra e novo CI na mesma branch; um `rework` volta a `build` com o mesmo PR aberto.
+7. **Gate 2** — autoriza o registro da entrega e a promoção do PR a pronto para revisão (ação sua). *(Sua decisão; não é merge, e o PR continua em rascunho até você agir.)*
+8. **Entrega registrada** — com o card em `review` e o gate 2 aprovado, as URLs da issue e do PR entram no card.
+9. **Gate 3** — aceitar o release (desfecho `aceito` ou `aceito-com-ressalvas`) ou reter. *(Sua decisão.)*
+10. **Relatório** em `factory/reports/FF-001.md`, com contexto, critérios, donos, evidência, gates e o próximo passo.
 
 O merge do PR é **seu**, depois de rodar os testes do produto (`python3 -m unittest tests.test_orders`) — a fábrica nunca os executa.
 

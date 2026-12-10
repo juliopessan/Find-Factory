@@ -285,7 +285,7 @@ docs/specs/          factory-spec · harness-playbook · openwiki-integration ·
                      strict-allowlist · ocr-delegate · review-rules.json · licoes-endurecimento-guard · patches/ (alterações protegidas, aplicadas por humano)
 tools/               review_rules.py (regras de revisão por caminho)
                      prd-marketplace-b2b (SPEC padrão) · templates/feature.md
-src/ · tests/        produto de exemplo (pedidos-demo). O mapa docs/specs/feature-map.json diz o que executar: HTTP no servidor real e a tela no Chromium
+src/ · tests/        produto de exemplo (pedidos-demo). feature-map.json e o que o CI executa no produto; factory-map.json e o ciclo do open ao done no CLI
 ```
 
 ## Limites, ditos com franqueza

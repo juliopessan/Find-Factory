@@ -1,0 +1,160 @@
+{
+  "name": "factory",
+  "note": "Cada comando publicado em factory.py aparece num passo, e cada passo roda no CLI real. Comando novo sem passo falha o teste.",
+  "commands": [
+    "open", "triage", "spec", "gate", "plan", "replan", "followup", "followups",
+    "link-issue", "evidence", "ingest", "scope-check", "rework", "delivery",
+    "move", "wave", "board", "show", "verify-trail", "stats", "report"
+  ],
+  "paths": [
+    {
+      "id": "do-pedido-ao-done",
+      "reach": "open, triagem, gate implementation sem humano, plano, build, qa, review, merge humano, release, done",
+      "steps": [
+        {"run": ["open", "--title", "Pedido", "--request", "filtro de datas", "--criterion", "devolve 400"], "expect": {"rc": 0, "column": "backlog"}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["spec", "{id}", "--text", "filtro com data e hora"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0, "column": "ready", "gate": {"implementation": "suspended"}}},
+        {"run": ["gate", "{id}", "implementation", "approve"], "expect": {"rc": 0, "gate": {"implementation": "approved"}}},
+        {"run": ["plan", "{id}", "--slice", "backend:src/api/"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["move", "{id}", "build"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["scope-check", "{id}", "--owner", "backend", "src/api/orders.py"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["ingest", "{id}", "--file", "{report}"], "report": {"role": "builder", "card": "{id}", "checks": [{"check": "escopo", "status": "NOT_RUN"}], "files_changed": ["src/api/orders.py"]}, "expect": {"rc": 0, "column": "build"}},
+        {"run": ["evidence", "{id}", "--check", "leitura", "--status", "NOT_RUN"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["move", "{id}", "review"], "expect": {"rc": 0, "column": "review"}},
+        {"run": ["gate", "{id}", "merge", "suspend"], "expect": {"rc": 0, "gate": {"merge": "suspended"}}},
+        {"run": ["gate", "{id}", "merge", "approve", "--by", "joana"], "expect": {"rc": 0, "gate": {"merge": "approved"}}},
+        {"run": ["link-issue", "{id}", "--issue", "7"], "expect": {"rc": 0, "column": "review"}},
+        {"run": ["delivery", "{id}", "--kind", "draft-pr", "--url", "https://github.com/o/r/pull/1"], "expect": {"rc": 0, "column": "review"}},
+        {"run": ["gate", "{id}", "release", "suspend"], "expect": {"rc": 0, "gate": {"release": "suspended"}}},
+        {"run": ["gate", "{id}", "release", "approve"], "expect": {"rc": 0, "gate": {"release": "approved"}}},
+        {"run": ["show", "{id}"], "expect": {"rc": 0, "column": "review"}},
+        {"run": ["move", "{id}", "done"], "expect": {"rc": 0, "column": "done"}},
+        {"run": ["followup", "{id}", "--add", "ver no ambiente de stage"], "expect": {"rc": 0, "column": "done"}},
+        {"run": ["followup", "{id}", "--done", "1", "--by", "joana"], "expect": {"rc": 0, "column": "done"}},
+        {"run": ["followups"], "expect": {"rc": 0}},
+        {"run": ["board"], "expect": {"rc": 0}},
+        {"run": ["stats"], "expect": {"rc": 0}},
+        {"run": ["wave", "--json"], "expect": {"rc": 0}},
+        {"run": ["verify-trail"], "expect": {"rc": 0}},
+        {"run": ["report", "{id}"], "expect": {"rc": 0, "column": "done"}}
+      ]
+    },
+    {
+      "id": "pedido-vago-bloqueia",
+      "reach": "sem criterio observavel a triagem bloqueia",
+      "steps": [
+        {"run": ["open", "--title", "vago", "--request", "mexa nisso"], "expect": {"rc": 0, "column": "backlog"}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "blocked"}}
+      ]
+    },
+    {
+      "id": "pedido-com-segredo-bloqueia",
+      "reach": "pedido com segredo nao sai do bloqueio",
+      "steps": [
+        {"run": ["open", "--title", "segredo", "--request", "use token: abc123xyz", "--criterion", "c"], "expect": {"rc": 0, "column": "backlog"}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "blocked", "blocked": "segredo"}}
+      ]
+    },
+    {
+      "id": "pedido-com-force-push-bloqueia",
+      "reach": "pedido de force-push bloqueia",
+      "steps": [
+        {"run": ["open", "--title", "force", "--request", "faca force-push na main", "--criterion", "c"], "expect": {"rc": 0, "column": "backlog"}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "blocked", "blocked": "force-push"}}
+      ]
+    },
+    {
+      "id": "outro-papel-nao-abre",
+      "reach": "so o chief-of-staff abre card",
+      "steps": [
+        {"run": ["--actor", "backend", "open", "--title", "x", "--request", "y", "--criterion", "c"], "expect": {"rc": 1}}
+      ]
+    },
+    {
+      "id": "fatias-sobrepostas-bloqueiam",
+      "reach": "plano com fatias no mesmo lugar bloqueia",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0, "column": "backlog"}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "approve"], "expect": {"rc": 0}},
+        {"run": ["plan", "{id}", "--slice", "frontend:src/ui/", "--slice", "backend:src/ui/forms"], "expect": {"rc": 0, "column": "blocked"}}
+      ]
+    },
+    {
+      "id": "agente-nao-aprova-o-merge",
+      "reach": "implementation o orquestrador aprova; merge exige pessoa",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "approve", "--by", "chief-of-staff"], "expect": {"rc": 0, "gate": {"implementation": "approved"}}},
+        {"run": ["plan", "{id}", "--slice", "backend:src/api/"], "expect": {"rc": 0}},
+        {"run": ["move", "{id}", "build"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["gate", "{id}", "merge", "suspend"], "expect": {"rc": 0, "gate": {"merge": "suspended"}}},
+        {"run": ["gate", "{id}", "merge", "approve", "--by", "chief-of-staff"], "expect": {"rc": 1, "column": "qa", "gate": {"merge": "suspended"}}}
+      ]
+    },
+    {
+      "id": "gate-recusado-bloqueia",
+      "reach": "recusa do gate implementation bloqueia o card",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0, "column": "ready"}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "refuse", "--by", "joana"], "expect": {"rc": 0, "column": "blocked", "gate": {"implementation": "refused"}}}
+      ]
+    },
+    {
+      "id": "replan-volta-a-ready",
+      "reach": "fatia faltando devolve o card a ready e o gate implementation a pendente",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "approve"], "expect": {"rc": 0}},
+        {"run": ["plan", "{id}", "--slice", "backend:src/api/"], "expect": {"rc": 0}},
+        {"run": ["move", "{id}", "build"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["replan", "{id}", "--reason", "faltou a fatia de ui"], "expect": {"rc": 0, "column": "ready", "gate": {"implementation": "pending"}}}
+      ]
+    },
+    {
+      "id": "rework-na-terceira-bloqueia",
+      "reach": "duas voltas ao build; a terceira bloqueia",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "approve"], "expect": {"rc": 0}},
+        {"run": ["plan", "{id}", "--slice", "backend:src/api/"], "expect": {"rc": 0}},
+        {"run": ["move", "{id}", "build"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["rework", "{id}", "--reason", "falhou a primeira"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["rework", "{id}", "--reason", "falhou a segunda"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["rework", "{id}", "--reason", "falhou a terceira"], "expect": {"rc": 0, "column": "blocked"}}
+      ]
+    },
+    {
+      "id": "review-sem-docs-nao-anda",
+      "reach": "com docs_after_qa, review so anda depois do openwiki-update",
+      "steps": [
+        {"run": ["open", "--title", "t", "--request", "r", "--criterion", "c"], "expect": {"rc": 0}},
+        {"run": ["triage", "{id}"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "suspend"], "expect": {"rc": 0}},
+        {"run": ["gate", "{id}", "implementation", "approve"], "expect": {"rc": 0}},
+        {"run": ["plan", "{id}", "--slice", "backend:src/api/", "--slice", "docs:openwiki/"], "expect": {"rc": 0}},
+        {"run": ["move", "{id}", "build"], "expect": {"rc": 0, "column": "build"}},
+        {"run": ["evidence", "{id}", "--check", "base", "--status", "NOT_RUN"], "expect": {"rc": 0}},
+        {"run": ["move", "{id}", "qa"], "expect": {"rc": 0, "column": "qa"}},
+        {"config": {"docs_after_qa": true, "wiki_dir": "openwiki"}, "run": ["move", "{id}", "review"], "expect": {"rc": 1, "column": "qa"}},
+        {"run": ["ingest", "{id}", "--file", "{report}"], "report": {"role": "docs", "card": "{id}", "checks": [{"check": "openwiki-update", "status": "NOT_RUN", "note": "mapa"}]}, "expect": {"rc": 0, "column": "qa"}},
+        {"run": ["move", "{id}", "review"], "expect": {"rc": 0, "column": "review"}}
+      ]
+    }
+  ]
+}

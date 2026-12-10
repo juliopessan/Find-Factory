@@ -24,7 +24,9 @@ stateDiagram-v2
     done --> [*]
 ```
 
-Gates (sempre humanos): `implementation` (antes de build), `merge` (autoriza o REGISTRO DA ENTREGA e a promocao do PR de rascunho a pronto para revisao, acao humana; **nunca** um merge e **nao** a abertura do PR), `release` (fecha o card).
+Gates: `implementation` (antes de build; o orquestrador registra), `merge` (autoriza o REGISTRO DA ENTREGA e a promocao do PR de rascunho a pronto para revisao; **unico gate humano**; **nunca** um merge e **nao** a abertura do PR), `release` (fecha o card; o orquestrador registra depois do merge real).
+
+O ciclo executavel esta em `docs/specs/factory-map.json`. `tests.test_factory_map` roda cada passo no CLI, do `open` ao `done`, mais os bloqueios (vago, segredo, force-push, fatia sobreposta, recusa, replan, rework na terceira, review sem docs). Todo comando publicado em `factory.py` tem um passo. Comando novo sem passo falha o teste.
 
 ### Ordem do fluxo: PR em rascunho logo apos o build (FF-007)
 

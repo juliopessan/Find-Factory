@@ -6,7 +6,7 @@
 Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs (OpenWiki) → Gate merge
 ```
 
-*Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige evidência — e deixa para você só as decisões que são suas.*
+*Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige a execução. A decisão que continua sua é o merge.*
 
 ---
 
@@ -43,7 +43,7 @@ O ciclo, por papel (10 agentes em `.claude/agents/`):
 | Entrega (abertura) | **Integrations** | Logo após o build: issue / work item e PR **em rascunho**, para o CI rodar antes do QA; nunca merge, nunca approve |
 | Verificação | **QA** · **Security** · **PR Review** | Só leem; leem os check-runs do PR (`kind=ci` com a URL do job); `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
 | Docs | **Docs** + [OpenWiki](https://github.com/juliopessan/openwiki) | Entra **depois do QA**; só escreve em `openwiki/`; sem ele, o card não vai a `review` |
-| Entrega (registro) | **Chief of Staff** | Com o card em `review` e o gate 2 aprovado, registra a entrega (URLs reais); a Factory não tem merge |
+| Entrega (registro) | **Chief of Staff** | Com o card em `review` e o gate merge aprovado, registra a entrega (URLs reais); a Factory não tem merge |
 | Gate merge | **Você** | Única parada: autoriza o registro da entrega e a promoção do PR a pronto para revisão. Não é o merge do Git |
 | Gate release | **Chief of Staff** | Depois do merge real no GitHub, registra sem nova pergunta |
 
@@ -62,7 +62,8 @@ Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, s
 
 | | |
 |---|---|
-| Testes automáticos da fábrica (CLI, hooks, MCP, concorrência, driver do OpenWiki, CI) | **165** (1 só roda com o OpenWiki real, e passou), todos passando |
+| Suíte da fábrica no CI | **278** testes, job `factory-tests` verde na [run 48669502159](https://github.com/juliopessan/Find-Factory/actions/runs/48669502159) |
+| Tela do produto no merge do PR 43 | `product-tests` **falhou** na [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687): Playwright 1.55.0 não tem Chromium para o ubuntu 26.04 do `ubuntu-latest`. O job agora instala o 1.65.2 |
 | Revisões adversariais independentes (núcleo e hooks) | 2; todo achado confirmado virou teste de regressão |
 | Ciclo real no produto de exemplo | 3 cards fechados → issues e **3 PRs em rascunho** ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
 
@@ -75,8 +76,8 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 | Credencial compartilhada ou com poder demais | Token pessoal, mínimo e fora do repositório; só o Integrations fala com GitHub e Azure DevOps | `gh` · `az boards` · `bash_guard` |
 | Pedido chega vago; ninguém sabe quando está "pronto" | Todo pedido nasce de uma **SPEC padrão** e de um template com critério observável; pedido vago vai para `blocked` | [PRD padrão](docs/specs/prd-marketplace-b2b.md) · [template de feature](docs/specs/templates/feature.md) · Chief of Staff |
 | Uma mudança por vez, conflitos de merge | Fatias disjuntas, até 5 cards por onda, cada um no seu `git worktree` | Architect · `wt.sh` · `scope_guard` |
-| "Testei aqui" sem prova | Evidência tipada: só CI observado vira `PASS`; o resto é `NOT_RUN` | GitHub Actions (`ci`, `post-merge`) · `factory.py` |
-| Teste de interface manual e frágil | E2E determinístico no CI; exploração por agente só gera achados e specs, nunca `PASS` | Playwright (CI) · Playwright MCP · computer use / browser use (exploratório) |
+| "Testei aqui" sem prova | Evidência tipada: só CI observado vira `PASS`; o resto é `NOT_RUN`. Suíte da fábrica verde não conta como tela aberta | GitHub Actions (`ci`, `post-merge`) · `factory.py` |
+| Teste de interface que o agente descreve | O mapa [`docs/specs/feature-map.json`](docs/specs/feature-map.json) manda o CI bater no servidor e abrir a tela. Sem Playwright o job falha, não pula. O pin é 1.65.2, que instala no ubuntu 26.04 | `tests.test_product_live` · `tests.test_product_screen` · `FACTORY_SCREEN=required` |
 | Documentação sempre atrasada | Wiki atualizada por card, **depois** do QA; sem ela o card não vai a `review` | Docs + OpenWiki |
 | Integrações com chave real na mão de quem codifica | MCP por papel, chave só por credencial do ambiente, sempre sandbox | MCP Mercur · Stripe (teste) · Focus NFe (sandbox) · Postgres só leitura |
 | Custo de uso da assinatura cresce com o contexto | Context engineering determinístico: pacote por papel, teto de tokens, checkpoint reproduzível ao cruzar o limiar (400k na janela de 1M) | `brief(card, papel)` · `checkpoint(card)` · modelo e MCP por papel |
@@ -109,7 +110,6 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 ```bash
 git clone https://github.com/juliopessan/Find-Factory.git
 cd Find-Factory
-git checkout factory/hardening   # só enquanto o PR do hardening não for mesclado
 ```
 
 ### 2. Confira que a fábrica está íntegra
@@ -117,7 +117,7 @@ git checkout factory/hardening   # só enquanto o PR do hardening não for mescl
 ```bash
 python3 -m unittest discover -s tests
 ```
-Esperado: `OK` ao final (148 testes; 1 é pulado se o OpenWiki não estiver instalado). Se algo falhar, **pare aqui**: as travas de segurança dependem desses testes.
+Esperado: `OK` ao final. Na [run 48669502159](https://github.com/juliopessan/Find-Factory/actions/runs/48669502159) essa suíte rodou 278 testes e passou. O job `product-tests` da mesma run não passou. Se a suíte local falhar, **pare aqui**: as travas dependem dela.
 
 ### 3. Tokens do GitHub e do Azure DevOps (cada dev, na própria máquina)
 
@@ -210,21 +210,21 @@ Cole o conteúdo de [`docs/pedido-joana.md`](docs/pedido-joana.md) (ou use `/fac
 
 1. **Triagem** — o card entra em `ready` (ou vai para `blocked` se o pedido for vago).
 2. **Especificação** gravada; nada no repositório muda.
-3. **Gate 1** — a fábrica pergunta se libera a implementação. *(Sua decisão.)*
+3. **Gate implementation** — o orquestrador registra e segue. Não pergunta.
 4. **Plano e construção** — fatias `backend:src/api/`, `frontend:src/ui/` e `docs:openwiki/`; builders em paralelo.
 5. **Abertura do PR** — logo após o build, issue e **PR em rascunho** no GitHub (PR empilhado: base = branch do pai); o CI roda.
 6. **QA + Security** (+ PR Review) em paralelo, lendo os check-runs do PR (`kind=ci` com a URL do job), e **só depois o Docs/OpenWiki** (as páginas entram no mesmo PR). Um FAIL gera push extra e novo CI na mesma branch; um `rework` volta a `build` com o mesmo PR aberto.
-7. **Gate 2** — autoriza o registro da entrega e a promoção do PR a pronto para revisão (ação sua). *(Sua decisão; não é merge, e o PR continua em rascunho até você agir.)*
-8. **Entrega registrada** — com o card em `review` e o gate 2 aprovado, as URLs da issue e do PR entram no card.
-9. **Gate 3** — aceitar o release (desfecho `aceito` ou `aceito-com-ressalvas`) ou reter. *(Sua decisão.)*
+7. **Gate merge** — a única pergunta. Autoriza o registro da entrega e a promoção do PR a pronto para revisão. Não é o merge do Git, e o PR continua em rascunho até você mesclar.
+8. **Entrega registrada** — com o card em `review` e o gate merge aprovado, as URLs da issue e do PR entram no card.
+9. **Release** — depois que você mescla o PR no GitHub, o orquestrador registra. Sem nova pergunta.
 10. **Relatório** em `factory/reports/FF-001.md`, com contexto, critérios, donos, evidência, gates e o próximo passo.
 
-O merge do PR é **seu**, depois de rodar os testes do produto (`python3 -m unittest tests.test_orders`) — a fábrica nunca os executa.
+O merge do PR no GitHub é **seu**. Quem abre a tela é o job `product-tests`, com Playwright 1.65.2. A [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687), no merge do PR 43, falhou porque o 1.55.0 não instala o Chromium no ubuntu 26.04. Essa prova só existe quando o job fica verde.
 
 ### 8. Ajustes opcionais de segurança
 
 ```bash
-export FACTORY_HUMANS="julio,joana"        # só estes nomes podem decidir gates (allowlist)
+export FACTORY_HUMANS="julio,joana"        # só estes nomes aprovam ou recusam o gate merge
 export FACTORY_TRAIL_KEY="<segredo longo>" # trilha com HMAC; guarde fora do alcance dos agentes
 python3 factory/factory.py verify-trail    # confere a cadeia; use --anchor <hash> para detectar truncamento
 ```
@@ -239,7 +239,7 @@ python3 factory/factory.py verify-trail    # confere a cadeia; use --anchor <has
 | `python3 factory/factory.py board` / `stats` | quadro e telemetria |
 | `python3 -m unittest discover -s tests` | valida as travas |
 | `python3 factory/factory.py followups` | pendências que só se verificam fora da Factory (stg, chave real) |
-| `python3 factory/factory.py replan <id> --reason "..."` | fatia faltando depois do gate 1: volta a `ready` e pede o gate de novo |
+| `python3 factory/factory.py replan <id> --reason "..."` | fatia faltando depois do gate implementation: volta a `ready`; o orquestrador aprova de novo, sem pergunta |
 | `gh pr list --state merged --json number,title,headRefName,headRefOid,baseRefName,mergeCommit,mergedAt \| python3 factory/audit_merged.py --target origin/<branch>` | acha PR mesclado que nunca chegou à branch de integração |
 
 ### Usar no seu próprio produto
@@ -264,7 +264,7 @@ Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira 
 
 | Momento | O que acontece |
 |---|---|
-| PR aberto ou atualizado | `ci`: identifica o que mudou e roda `factory-tests`, `product-tests` (pulado se só docs/wiki mudou), `workflow-lint` e `wiki-check` |
+| PR aberto ou atualizado | `ci`: identifica o que mudou e roda `factory-tests`, `product-tests` (instala Playwright e, com `FACTORY_SCREEN=required`, roda `tests.test_orders` e `tests.test_product_screen`; pulado só se a mudança for só docs/wiki), `workflow-lint` e `wiki-check` |
 | **PR aprovado** | `ci` roda de novo **no commit aprovado** e resume o estado: aprovado + CI verde → *o merge continua sendo seu* |
 | **PR mesclado (por você)** | `post-merge`: identifica o card e o tipo de mudança, reexecuta as verificações no commit de merge e **comenta no PR com a URL da execução** e o comando pronto para registrar a evidência `ci` no card |
 | Merge em `main` que mudou código | `openwiki-update`: se a wiki ficou desatualizada **e** há chave de provedor, abre um PR **em rascunho** só com `openwiki/` |
@@ -285,7 +285,7 @@ docs/specs/          factory-spec · harness-playbook · openwiki-integration ·
                      strict-allowlist · ocr-delegate · review-rules.json · licoes-endurecimento-guard · patches/ (alterações protegidas, aplicadas por humano)
 tools/               review_rules.py (regras de revisão por caminho)
                      prd-marketplace-b2b (SPEC padrão) · templates/feature.md
-src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
+src/ · tests/        produto de exemplo (pedidos-demo). O mapa docs/specs/feature-map.json diz o que executar: HTTP no servidor real e a tela no Chromium
 ```
 
 ## Limites, ditos com franqueza
@@ -293,7 +293,9 @@ src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 - Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
 - O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados. A `main` ainda precisa de proteção de branch (ação humana).
 - Hook, workflow e `factory/` o agente altera no caminho; a revisão dessa mudança é o merge do PR. O time deve reiniciar o Claude Code depois de puxar a `main`.
-- A fábrica **não executa** build nem testes do produto: por desenho, tudo o que depende disso fica `NOT_RUN` até alguém (ou um CI) executar.
+- Suíte da fábrica verde não abre a tela. Quem abre é `product-tests`. O merge do PR 43 deixou a `main` vermelha na [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687): Playwright 1.55.0 não tem Chromium para o ubuntu 26.04. O job passou a instalar o 1.65.2. Passagem local não vira `PASS`: falta a URL do job.
+- A proteção de branch da `main` a fábrica não consulta. Sem ela ligada no GitHub, o merge humano é só um costume.
+- Não há avaliação cega do orquestrador. Nada mede, com um pedido novo, se ele para só no merge.
 - `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
 - Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.
 

@@ -99,7 +99,7 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
-Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. O job `product-tests` instala o Playwright, sobe o Chromium e roda as duas com `FACTORY_SCREEN=required`. Nao viram PASS so por existirem: falta `--ref` com URL (`kind=observed` ou `ci`).
+Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. O job `product-tests` instala o Playwright 1.65.2 (o 1.55.0 nao tem Chromium para o ubuntu 26.04 do `ubuntu-latest`), sobe o Chromium e roda a tela com `FACTORY_SCREEN=required`. Nao viram PASS so por existirem: falta `--ref` com URL (`kind=observed` ou `ci`).
 
 ## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
 

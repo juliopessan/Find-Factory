@@ -1,0 +1,62 @@
+{
+  "product": "pedidos-demo",
+  "note": "Mapa do que o agente executa de verdade. via=http sobe o servidor e bate na rota. via=browser descreve a tela e fica NOT_RUN ate alguem abrir a pagina.",
+  "features": [
+    {
+      "id": "lista-sem-filtro",
+      "via": "http",
+      "method": "GET",
+      "path": "/pedidos",
+      "reach": "GET /pedidos sem query",
+      "expect": {"status": 200, "ids": [1, 2, 3, 4]}
+    },
+    {
+      "id": "dia-inteiro",
+      "via": "http",
+      "method": "GET",
+      "path": "/pedidos?inicio=2026-12-01&fim=2026-12-01",
+      "reach": "intervalo so com o dia, inicio inclusive e fim no fim do dia",
+      "expect": {"status": 200, "ids": [2, 3]}
+    },
+    {
+      "id": "hora-sem-segundos",
+      "via": "http",
+      "method": "GET",
+      "path": "/pedidos?inicio=2026-12-01T14:00&fim=2026-12-01T18:00",
+      "reach": "intervalo com hora e minuto",
+      "expect": {"status": 200, "ids": [2]}
+    },
+    {
+      "id": "fim-anterior-ao-inicio",
+      "via": "http",
+      "method": "GET",
+      "path": "/pedidos?inicio=2026-12-02&fim=2026-12-01",
+      "reach": "criterio da Joana: fim antes do inicio",
+      "expect": {"status": 400, "erro": "fim anterior ao inicio"}
+    },
+    {
+      "id": "formato-invalido",
+      "via": "http",
+      "method": "GET",
+      "path": "/pedidos?inicio=abc",
+      "reach": "data que nao e dia nem data-hora",
+      "expect": {"status": 400}
+    },
+    {
+      "id": "rota-desconhecida",
+      "via": "http",
+      "method": "GET",
+      "path": "/outra",
+      "reach": "caminho que o servidor nao publica",
+      "expect": {"status": 404}
+    },
+    {
+      "id": "filtro-na-tela",
+      "via": "browser",
+      "page": "src/ui/index.html",
+      "reach": "abrir a pagina, preencher inicio e fim no form#filtro e enviar",
+      "shows": ["#erro", "#lista"],
+      "note": "filters.js chama GET /pedidos. Abrir a tela e conferir a lista fica para quem tem browser."
+    }
+  ]
+}

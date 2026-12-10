@@ -99,6 +99,8 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
+Verificacao ao vivo do produto de exemplo: `python3 -m unittest tests.test_product_live` sobe o servidor real e confronta `docs/specs/feature-map.json`. E execucao local. Nao vira PASS: falta `--ref` com URL (`kind=observed` ou `ci`). Entradas `via: browser` ficam NOT_RUN.
+
 ## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
 
 | Camada | O que garante | O que NAO garante |

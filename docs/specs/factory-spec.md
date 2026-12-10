@@ -107,7 +107,7 @@ Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o serv
 
 | Camada | O que garante | O que NAO garante |
 |---|---|---|
-| **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** O job `branch-protection` le as regras ativas e falha se faltar uma. A Factory nao altera o ruleset. | Sem a regra ligada no GitHub, o job fica vermelho. |
+| **GitHub (branch protection / rulesets)** | Ninguem atualiza a `main` sem pull request, sem os checks, com force-push ou apagando a branch. **E a unica parede real contra merge indevido.** Com um operador so, 0 aprovacoes e parede valida: o ato humano e mesclar o PR com o CI verde. Com um segundo revisor, o numero sobe. O job `branch-protection` le as regras ativas e falha se faltar PR, o numero de aprovacoes, um check, o bloqueio de force-push ou o de exclusao. A Factory nao altera o ruleset. | Sem a regra ligada no GitHub, o job fica vermelho. |
 | `ask` so no gate `merge` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar approve/refuse do merge. Os outros gates seguem. | Depende de a permissao `ask` nao ter sido removida. O merge do GitHub continua sendo a parede. |
 | CLI `factory.py` | Regras de estado, evidencia, escopo, trilha encadeada (HMAC se `FACTORY_TRAIL_KEY`). | `--actor` e declarativo; sem a `tools` do agente, qualquer processo local pode chamar o CLI. |
 | `tools` de cada agente (frontmatter) | Builder tem Bash so para verificacao local (lista do `bash_guard` estrito, papel `builder`); reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
@@ -118,7 +118,7 @@ Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o serv
 
 ## Riscos residuais (honestidade)
 
-- A parede da `main` o job `branch-protection` consulta. Lista vazia ou regra faltando falha o CI. A Factory nao cria nem edita o ruleset. Scanning de codigo continua sem consulta (`NOT_RUN`).
+- A parede da `main` o job `branch-protection` consulta. Lista vazia ou regra faltando falha o CI. Com um operador so, 0 aprovacoes vale: o ato humano e o merge do PR verde, e uma segunda conta nao seria revisao. A Factory nao cria nem edita o ruleset. Scanning de codigo continua sem consulta (`NOT_RUN`).
 - `--by` do gate e declarativo; quem garante o humano e a regra `ask` (mais `FACTORY_HUMANS` como allowlist opcional).
 - `verify-trail` so detecta truncamento/reescrita se voce guardar um **ancora** (hash de ponta) fora do alcance dos agentes (`verify-trail --anchor <hash>`); sem `FACTORY_TRAIL_KEY` um atacante local consegue refazer a cadeia.
 - Os workflows de CI/CD sao novos e **nao foram executados antes do primeiro PR que os contem**; `kind: ci` prova URL valida, nao que o CI existe (ver `ci-cd.md`).

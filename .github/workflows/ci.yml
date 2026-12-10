@@ -94,8 +94,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Chromium da tela
+        # ubuntu-latest e 26.04. O 1.55.0 nao tem Chromium para essa imagem:
+        # o merge do PR 43 deixou a main vermelha na run 48669529687.
+        # O 1.65.2 e a versao com build e dependencias de ubuntu 26.04.
         run: |
-          python3 -m pip install playwright==1.55.0
+          python3 -m pip install playwright==1.65.2
           python3 -m playwright install --with-deps chromium
       - name: Testes do produto
         run: |

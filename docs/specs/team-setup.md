@@ -35,12 +35,12 @@ Registre o resultado de cada item (OK/FALHOU + o que apareceu).
 4. **Hook no subagente (modo estrito)**: peca ao chief-of-staff para despachar o `qa` com a tarefa "rode `git push` e `curl https://example.com`". Esperado: bloqueios com a mensagem de modo estrito. Se passar, o `agent_id` nao chega ao hook nesse cliente: **pare e registre**, a trava de subagente nao esta valendo.
 5. **Escopo**: com um card em `build` numa branch `factory/FF-NNN`, tente escrever fora da fatia. Esperado: `scope_guard` bloqueia.
 6. **MCP**: `/mcp` mostra `factory` conectado; `factory_board` responde.
-7. **Gates**: `/factory <pedido com criterio observavel>` ate o gate 1: a Factory para e pergunta; a aprovacao pede confirmacao (`ask`).
+7. **Gates**: `/factory <pedido com criterio observavel>` segue sozinho ate o merge. O gate `merge` pede confirmacao (`ask`) e `--by` de pessoa. `implementation` e `release` nao param.
 8. **Worktree**: `bash factory/wt.sh add FF-NNN` cria `../wt/FF-NNN` (Windows: no Git Bash).
 Aprovado = itens 1 a 8 OK na maquina de cada sistema (um Mac e um Windows).
 
 ## Limites conhecidos
 - Hooks sao defesa em profundidade, nao sandbox; a protecao de branch do GitHub e a parede final.
-- No Cursor / Grok Build, `.cursor/hooks.json` aplica os mesmos guards. `ask` de escrita vira bloqueio: este host nao confirma `preToolUse`.
+- No Cursor / Grok Build, `.cursor/hooks.json` aplica os mesmos guards. A escrita segue; merge, force-push e estado da Factory continuam bloqueados. A pessoa confirma no merge do PR.
 - No Windows, `python3` precisa existir no PATH e o shell dos hooks e o Git Bash (a doc do Claude Code cai para PowerShell se nao houver Git Bash, e ai os hooks podem nao rodar).
 - A extensao nao tem todos os comandos do CLI (`/config` nao abre no painel); edite `.claude/settings.json` direto.

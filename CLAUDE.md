@@ -18,7 +18,7 @@ Fonte da verdade: `docs/specs/factory-spec.md` (regras e onde cada uma e aplicad
 Invariantes (aplicadas por CLI, hooks, permissoes e MCP, nao so por prompt):
 1. So o chief-of-staff abre card e so ele registra evidencia (`ingest`).
 2. Estado so muda por `python3 factory/factory.py`; Write/Edit em `factory/{cards,specs,reports,trail}` e bloqueado.
-3. Tres gates humanos; `gate approve|refuse` exige confirmacao (`ask`) e nao aceita nome de agente.
+3. Confirmacao humana so no gate `merge` (`ask` e `--by` de pessoa). `implementation` e `release` o orquestrador registra. Git merge, approve de PR e force-push continuam negados.
 4. Sem merge, sem approve de PR, sem force-push, sem push em main; PR sempre em rascunho.
 5. Em branch `factory/FF-NNN` so se escreve dentro das fatias do card e dentro do proprio worktree: com o card em `build`, as fatias de codigo (builder); com o card em `qa`, **somente a fatia `docs`** (agente de docs apos o QA, `docs_after_qa`). Nas demais colunas, nada.
 6. PASS exige referencia; so CI/execucao observada conta como execucao; teste do produto sem isso e `NOT_RUN`.

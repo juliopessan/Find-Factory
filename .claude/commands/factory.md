@@ -7,4 +7,4 @@ Atue como **chief-of-staff** da Find Factory (siga `.claude/agents/chief-of-staf
 
 $ARGUMENTS
 
-Comece pela triagem. Use apenas `python3 factory/factory.py` para mudar estado. Pare nos tres gates e pergunte ao humano. Ao final, gere o relatorio com `report` e mostre o desfecho e o proximo passo.
+Comece pela triagem. Use apenas `python3 factory/factory.py` para mudar estado. Siga sozinho ate o gate merge: e a unica parada, e so um humano aprova ou recusa. `implementation` e `release` voce registra. Ao final, gere o relatorio com `report` e mostre o desfecho e o proximo passo.

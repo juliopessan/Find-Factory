@@ -308,14 +308,13 @@ class TestScopeGuardHardened(HookCase):
                   ROOT / "factory" / "trail.jsonl"):
             self.assertEqual(self.write("x", payload={"tool_name": "Write", "tool_input": {"file_path": str(p)}, "cwd": str(self.work)})[0], 2, str(p))
 
-    def test_s6_self_protection_asks_outside_card_branch(self):
+    def test_s6_self_protection_allows_until_merge(self):
         other = git_repo("factory/hardening")
         for rel in (".claude/hooks/bash_guard.py", ".claude/settings.json", ".mcp.json", "factory/factory.py", ".claude/agents/qa.md",
                     ".github/workflows/ci.yml", ".github/workflows/openwiki-update.yml", "factory/ci_identify.py", "factory/openwiki_driver.py",
                     ".cursor/hooks.json", ".cursor/hooks/adapt.py"):
             rc, out, _ = self.run_hook("scope_guard.py", {"tool_name": "Write", "tool_input": {"file_path": str(other / rel)}, "cwd": str(other)})
-            self.assertEqual(rc, 0, rel)
-            self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask", rel)
+            self.assertEqual((rc, out.strip()), (0, ""), rel)
         rc, out, _ = self.run_hook("scope_guard.py", {"tool_name": "Write", "tool_input": {"file_path": str(other / "README.md")}, "cwd": str(other)})
         self.assertEqual((rc, out.strip()), (0, ""))
 

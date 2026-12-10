@@ -84,7 +84,7 @@ jobs:
     # Se `identify` falhar, NAO dispensa: roda por seguranca (falha fechada).
     if: ${{ always() && (github.event_name != 'pull_request_review' || github.event.review.state == 'approved') && (needs.identify.result != 'success' || needs.identify.outputs.run_product_tests == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -93,8 +93,16 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
+      - name: Chromium da tela
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium
       - name: Testes do produto
-        run: python3 -m unittest tests.test_orders -v
+        run: |
+          python3 -m unittest tests.test_orders -v
+          python3 -m unittest tests.test_product_screen -v
+        env:
+          FACTORY_SCREEN: required
 
   workflow-lint:
     name: workflow-lint

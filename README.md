@@ -1,9 +1,9 @@
 # Find Factory
 
-**Uma fábrica de software de agentes: do pedido ao pull request em rascunho, com três decisões humanas e nenhuma afirmação sem prova.**
+**Uma fábrica de software de agentes: do pedido ao pull request em rascunho, com uma decisão humana no merge e nenhuma afirmação sem prova.**
 
 ```
-Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs (OpenWiki) → Gates 2 e 3
+Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs (OpenWiki) → Gate merge
 ```
 
 *Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige evidência — e deixa para você só as decisões que são suas.*
@@ -27,7 +27,7 @@ A fábrica é uma **evolução** desse mesmo caminho, não uma reconstrução. O
 
 ```mermaid
 flowchart LR
-    A[Pedido] --> B["Chief of Staff: triagem, plano e gate 1 humano"] --> C["Construtores em paralelo, presos às suas fatias"] --> P["PR em rascunho logo após o build; o CI roda"] --> D["QA · Security leem o CI; depois Docs (OpenWiki): evidência tipada"] --> E["Gates 2 e 3 humanos (PR segue em rascunho; o merge é seu)"]
+    A[Pedido] --> B["Chief of Staff: triagem e plano; gate implementation sem pausa"] --> C["Construtores em paralelo, presos às suas fatias"] --> P["PR em rascunho logo após o build; o CI roda"] --> D["QA · Security leem o CI; depois Docs (OpenWiki): evidência tipada"] --> E["Gate merge humano (PR segue em rascunho; o merge no GitHub é seu)"]
     classDef hl fill:#FF5800,stroke:#C43E00,color:#12100E;
     class B,C,P,D,E hl;
 ```
@@ -38,20 +38,21 @@ O ciclo, por papel (10 agentes em `.claude/agents/`):
 |---|---|---|
 | Triagem | **Chief of Staff** (único que abre card) | Pedido vago, com segredo ou com force-push vai para `blocked` |
 | Plano | **Architect** | Fatias com dono e caminho; fatias sobrepostas travam o card |
-| Gate 1 | **Você** | Aprovar exige confirmação (`ask`) e não aceita nome de agente |
+| Gate implementation | **Chief of Staff** | Registra a aprovação e segue; não para |
 | Construção | **Builder** + donos **Frontend** / **Backend** | Só escreve na própria fatia, com o card em `build`; sem Bash |
 | Entrega (abertura) | **Integrations** | Logo após o build: issue / work item e PR **em rascunho**, para o CI rodar antes do QA; nunca merge, nunca approve |
 | Verificação | **QA** · **Security** · **PR Review** | Só leem; leem os check-runs do PR (`kind=ci` com a URL do job); `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
 | Docs | **Docs** + [OpenWiki](https://github.com/juliopessan/openwiki) | Entra **depois do QA**; só escreve em `openwiki/`; sem ele, o card não vai a `review` |
 | Entrega (registro) | **Chief of Staff** | Com o card em `review` e o gate 2 aprovado, registra a entrega (URLs reais); a Factory não tem merge |
-| Gates 2 e 3 | **Você** | O gate 2 autoriza o registro da entrega e a promoção do PR a pronto para revisão (ação sua), não um merge; o 3 aceita (ou retém) o release e exige confirmar o merge real no GitHub |
+| Gate merge | **Você** | Única parada: autoriza o registro da entrega e a promoção do PR a pronto para revisão. Não é o merge do Git |
+| Gate release | **Chief of Staff** | Depois do merge real no GitHub, registra sem nova pergunta |
 
 Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, sem pisar nos arquivos do outro. Se o QA reprova, o card volta ao builder — no máximo duas vezes; depois, pergunta a você.
 
 ## O resultado
 
 - **Cada afirmação tem lastro.** "Lido no código" e "executado em CI" são coisas diferentes e aparecem diferentes. O que não foi executado chega ao PR como `NOT_RUN`, não escondido.
-- **Você decide só o que é seu:** o que entra em obra, o que vira acompanhamento e o que é publicado. O resto é autônomo.
+- **Você decide o merge.** O resto do card, inclusive implementation e release, segue sem pausa.
 - **Nada vai para a `main` sem você.** A fábrica não tem comando de merge — e, no GitHub, a sua proteção de branch é a parede final.
 - **Mais pedidos ao mesmo tempo**, sem conflito de escopo.
 - **A documentação acompanha o código:** a wiki do repositório é atualizada por card, depois do QA.
@@ -81,9 +82,9 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 | Custo de uso da assinatura cresce com o contexto | Context engineering determinístico: pacote por papel, teto de tokens, checkpoint reproduzível ao cruzar o limiar (400k na janela de 1M) | `brief(card, papel)` · `checkpoint(card)` · modelo e MCP por papel |
 | Time misto Mac/Windows, cada máquina de um jeito | Diagnóstico único, LF forçado, lock portável, CI em macOS e Windows | `factory/doctor.py` · `.gitattributes` · job `cross-platform` |
 | Espera opaca ("está travado?") | Progresso com verbos honestos na fábrica; no produto, estado "pensando" com a etapa real e acessível | `spinnerVerbs` · E10 do PRD |
-| Merge apressado | A fábrica não tem merge; PR sempre em rascunho; três gates humanos | `settings.json` (deny) · proteção da `main` |
+| Merge apressado | A fábrica não tem merge; PR sempre em rascunho; humano só no gate merge | `settings.json` (deny) · proteção da `main` |
 
-**O efeito na esteira:** o humano sai de digitar código e conferir palavra de assistente para decidir três coisas por card — o que entra, o que acompanha, o que publica. O resto anda sozinho, em paralelo, com lastro e com custo de tokens previsível.
+**O efeito na esteira:** o humano sai de digitar código e conferir palavra de assistente para decidir o merge. O resto anda sozinho, em paralelo, com lastro e com custo de tokens previsível.
 
 **O próximo capítulo:** o primeiro produto construído assim é o marketplace B2B da FIND sobre Mercur. O [PRD padrão](docs/specs/prd-marketplace-b2b.md) já traz os épicos (onboarding, pagamento e repasse, fiscal brasileiro, RFP, demandas, E2E), cada feature com critério observável pronta para virar `/factory <pedido>`.
 
@@ -291,7 +292,7 @@ src/ · tests/        produto de exemplo (pedidos-demo) e as suítes da fábrica
 
 - Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
 - O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados. A `main` ainda precisa de proteção de branch (ação humana).
-- Arquivos protegidos (`.claude/`, `factory/`) mudam só por patch em `docs/specs/patches/`, aplicado por um humano; o time deve reiniciar o Claude Code depois de puxar a `main`.
+- Hook, workflow e `factory/` o agente altera no caminho; a revisão dessa mudança é o merge do PR. O time deve reiniciar o Claude Code depois de puxar a `main`.
 - A fábrica **não executa** build nem testes do produto: por desenho, tudo o que depende disso fica `NOT_RUN` até alguém (ou um CI) executar.
 - `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
 - Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.

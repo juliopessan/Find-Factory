@@ -110,6 +110,7 @@ Desfecho (calculado, nunca digitado):
 | `bash_guard` **estrito** (subagentes) | Lista de permissao: leitores so leem; `pr-review` so comenta; `integrations` so abre issue/work item/PR em rascunho; `builder` so roda verificacao local (sem watch, sem instalar pacote, sem script do `package.json`). | Rodar teste e executar codigo do proprio worktree: o builder pode escrever um teste que faz qualquer coisa que o processo do teste puder. O limite e o worktree isolado e a revisao humana, nao o hook. | Depende de o hook receber `agent_id` do subagente (ou `FACTORY_BASH_MODE=strict`). |
 | `bash_guard` **principal** (sessao do orquestrador/humano) | Cinto de seguranca por tokens contra erro e prompt injection: aspas, escapes, variaveis atribuidas antes, `sh -c`, `eval`, `find -exec`, flags combinadas de push, endpoints `gh api`. | **Nao e sandbox**: `python3 -c`, scripts externos, `$(...)` no lugar do executavel sao bloqueados quando detectados, mas codigo arbitrario via interpretador continua possivel. |
 | `scope_guard` | Em branch de card so se escreve nas fatias certas, na coluna certa; estado da Factory nunca por Write/Edit; falha fechada. | Escrita por shell nao passa por ele (por isso o builder nao tem Bash). |
+| Host Cursor | `.cursor/hooks/adapt.py` executa os mesmos quatro guards. Nao ha segunda politica. | `preToolUse` deste host nao aplica `ask`: auto-protecao (`.claude/`, `.cursor/hooks`, `factory/*.py`, `.github/`) vira `deny`. O humano edita esses arquivos no editor. |
 
 ## Riscos residuais (honestidade)
 

@@ -41,5 +41,6 @@ Aprovado = itens 1 a 8 OK na maquina de cada sistema (um Mac e um Windows).
 
 ## Limites conhecidos
 - Hooks sao defesa em profundidade, nao sandbox; a protecao de branch do GitHub e a parede final.
+- No Cursor / Grok Build, `.cursor/hooks.json` aplica os mesmos guards. `ask` de escrita vira bloqueio: este host nao confirma `preToolUse`.
 - No Windows, `python3` precisa existir no PATH e o shell dos hooks e o Git Bash (a doc do Claude Code cai para PowerShell se nao houver Git Bash, e ai os hooks podem nao rodar).
 - A extensao nao tem todos os comandos do CLI (`/config` nao abre no painel); edite `.claude/settings.json` direto.

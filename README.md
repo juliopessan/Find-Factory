@@ -186,14 +186,14 @@ Confira com `python3 factory/openwiki_driver.py doctor` (binário, handshake e a
 
 ### 5. Proteja a `main` no GitHub (a parede de verdade)
 
-A fábrica não consegue consultar nem alterar a proteção de branch — e nem deve. No GitHub: **Settings → Branches → Add branch ruleset** (ou *branch protection rule*) para `main`:
+O job `branch-protection` lê as regras ativas da `main` e falha se faltar alguma. A fábrica não cria nem edita o ruleset. No GitHub, o ruleset da `main` precisa:
 
 - exigir **pull request** antes de mesclar e **pelo menos 1 aprovação**;
-- exigir os **checks de status** do CI: `identify`, `factory-tests`, `product-tests`, `workflow-lint` e `wiki-check` ([o que cada um faz](docs/specs/ci-cd.md));
+- exigir os **checks** `identify`, `factory-tests`, `product-tests`, `workflow-lint`, `wiki-check` e `branch-protection` ([o que cada um faz](docs/specs/ci-cd.md));
 - **bloquear force-push** e **bloquear a exclusão** da branch;
 - não permitir *bypass* para quem roda a fábrica.
 
-Sem isso, os hooks são cinto de segurança, não parede ([por quê](docs/specs/factory-spec.md#onde-esta-a-parede-de-verdade-e-onde-esta-o-cinto-de-seguranca)).
+Sem isso o job fica vermelho. Os hooks continuam sendo cinto, não parede ([por quê](docs/specs/factory-spec.md#onde-esta-a-parede-de-verdade-e-onde-esta-o-cinto-de-seguranca)).
 
 ### 6. Abra o Claude Code como orquestrador
 
@@ -264,7 +264,7 @@ Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira 
 
 | Momento | O que acontece |
 |---|---|
-| PR aberto ou atualizado | `ci`: identifica o que mudou e roda `factory-tests`, `product-tests` (instala Playwright e, com `FACTORY_SCREEN=required`, roda `tests.test_orders` e `tests.test_product_screen`; pulado só se a mudança for só docs/wiki), `workflow-lint` e `wiki-check` |
+| PR aberto ou atualizado | `ci`: identifica o que mudou e roda `factory-tests`, `product-tests` (mapa, pedidos e tela), `workflow-lint`, `wiki-check` e `branch-protection` (regras ativas da `main`) |
 | **PR aprovado** | `ci` roda de novo **no commit aprovado** e resume o estado: aprovado + CI verde → *o merge continua sendo seu* |
 | **PR mesclado (por você)** | `post-merge`: identifica o card e o tipo de mudança, reexecuta as verificações no commit de merge e **comenta no PR com a URL da execução** e o comando pronto para registrar a evidência `ci` no card |
 | Merge em `main` que mudou código | `openwiki-update`: se a wiki ficou desatualizada **e** há chave de provedor, abre um PR **em rascunho** só com `openwiki/` |
@@ -291,10 +291,11 @@ src/ · tests/        produto de exemplo (pedidos-demo). O mapa docs/specs/featu
 ## Limites, ditos com franqueza
 
 - Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
-- O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados. A `main` ainda precisa de proteção de branch (ação humana).
+- O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados.
 - Hook, workflow e `factory/` o agente altera no caminho; a revisão dessa mudança é o merge do PR. O time deve reiniciar o Claude Code depois de puxar a `main`.
-- Suíte da fábrica verde não abre a tela. Quem abre é `product-tests`. O merge do PR 43 deixou a `main` vermelha na [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687): Playwright 1.55.0 não tem Chromium para o ubuntu 26.04. O job passou a instalar o 1.65.2. Passagem local não vira `PASS`: falta a URL do job.
-- A proteção de branch da `main` a fábrica não consulta. Sem ela ligada no GitHub, o merge humano é só um costume.
+- Suíte da fábrica verde não abre a tela. Quem abre é `product-tests`. Passagem local não vira `PASS`: falta a URL do job.
+- Rota nova em `src/api/server.py` ou campo novo no formulário, sem entrada em `docs/specs/feature-map.json`, falha o teste. O mapa é o que o CI executa.
+- O job `branch-protection` lê a parede e falha se ela não estiver de pé. A fábrica não altera o ruleset. Scanning de código continua sem consulta.
 - Não há avaliação cega do orquestrador. Nada mede, com um pedido novo, se ele para só no merge.
 - `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
 - Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.

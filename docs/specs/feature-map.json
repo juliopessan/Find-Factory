@@ -59,6 +59,14 @@
       "expect": {"status": 200, "contains": "id=\"filtro\""}
     },
     {
+      "id": "pagina-do-filtro-alias",
+      "via": "http",
+      "method": "GET",
+      "path": "/index.html",
+      "reach": "o mesmo HTML de /, pelo alias que o servidor publica",
+      "expect": {"status": 200, "contains": "id=\"filtro\""}
+    },
+    {
       "id": "script-do-filtro",
       "via": "http",
       "method": "GET",

@@ -1,9 +1,14 @@
 """Sobe o servidor real e confronta o mapa de features.
 
+Rota publicada no servidor ou campo do formulario sem entrada no mapa falha.
+A feature que o agente nao colocou no mapa nao passa calada.
+
 Execucao local. Nao e PASS da Factory: falta URL em --ref (kind=observed ou ci).
 Entradas via=browser sao abertas por tests.test_product_screen.
 """
+import ast
 import json
+import re
 import sys
 import threading
 import unittest
@@ -65,6 +70,29 @@ def fetch(port, path):
         return code, decode(raw)
 
 
+def published_paths(source):
+    """Caminhos que o servidor responde: chaves de PAGES e url.path == '/...'."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "PAGES" and isinstance(node.value, ast.Dict):
+                    for key in node.value.keys:
+                        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                            found.add(key.value)
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.Eq):
+            left = node.left
+            comp = node.comparators[0]
+            if (isinstance(left, ast.Attribute) and left.attr == "path"
+                    and isinstance(comp, ast.Constant) and isinstance(comp.value, str) and comp.value.startswith("/")):
+                found.add(comp.value)
+    return found
+
+
+def input_names(html):
+    return set(re.findall(r"<input\b[^>]*\bname=\"([^\"]+)\"", html))
+
+
 def mismatches(status, body, expect):
     unknown = set(expect) - EXPECT_KEYS
     if unknown:
@@ -114,6 +142,21 @@ class TestProductLive(unittest.TestCase):
             status, body = fetch(self.port, path)
             bad = mismatches(status, body, feature["expect"])
             self.assertEqual(bad, [], f"{feature['id']}: {bad}")
+
+    def test_rota_publicada_esta_no_mapa(self):
+        published = published_paths((ROOT / "src" / "api" / "server.py").read_text(encoding="utf-8"))
+        self.assertTrue(published)
+        covered = {f["path"].split("?", 1)[0] for f in self.mapa["features"] if f.get("via") == "http" and isinstance(f.get("path"), str)}
+        self.assertEqual(sorted(published - covered), [])
+
+    def test_campo_da_tela_esta_no_mapa(self):
+        names = input_names((ROOT / "src" / "ui" / "index.html").read_text(encoding="utf-8"))
+        self.assertTrue(names)
+        covered = set()
+        for feature in self.mapa["features"]:
+            if feature.get("via") == "browser":
+                covered.update((feature.get("fill") or {}).keys())
+        self.assertEqual(sorted(names - covered), [])
 
     def test_browser_aponta_para_a_tela(self):
         browser = [f for f in self.mapa["features"] if f.get("via") == "browser"]

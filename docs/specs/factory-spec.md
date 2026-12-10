@@ -99,13 +99,13 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
-Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. O job `product-tests` instala o Playwright 1.65.2 (o 1.55.0 nao tem Chromium para o ubuntu 26.04 do `ubuntu-latest`), sobe o Chromium e roda a tela com `FACTORY_SCREEN=required`. Nao viram PASS so por existirem: falta `--ref` com URL (`kind=observed` ou `ci`).
+Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. O job `product-tests` instala o Playwright 1.65.2 (o 1.55.0 nao tem Chromium para o ubuntu 26.04 do `ubuntu-latest`), sobe o Chromium e roda o mapa e a tela com `FACTORY_SCREEN=required`. Rota publicada em `server.py` ou campo `<input>` da tela sem entrada no mapa falha o teste. Nao viram PASS so por existirem: falta `--ref` com URL (`kind=observed` ou `ci`).
 
 ## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
 
 | Camada | O que garante | O que NAO garante |
 |---|---|---|
-| **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** A Factory nao consegue consultar nem alterar isso. | Precisa ser ligada por voce (README, passo "Proteja a main"). |
+| **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** O job `branch-protection` le as regras ativas e falha se faltar uma. A Factory nao altera o ruleset. | Sem a regra ligada no GitHub, o job fica vermelho. |
 | `ask` so no gate `merge` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar approve/refuse do merge. Os outros gates seguem. | Depende de a permissao `ask` nao ter sido removida. O merge do GitHub continua sendo a parede. |
 | CLI `factory.py` | Regras de estado, evidencia, escopo, trilha encadeada (HMAC se `FACTORY_TRAIL_KEY`). | `--actor` e declarativo; sem a `tools` do agente, qualquer processo local pode chamar o CLI. |
 | `tools` de cada agente (frontmatter) | Builder tem Bash so para verificacao local (lista do `bash_guard` estrito, papel `builder`); reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
@@ -116,7 +116,7 @@ Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o serv
 
 ## Riscos residuais (honestidade)
 
-- Protecao de branch e scanning do GitHub nao sao consultados pela Factory (sem acesso); ficam `NOT_RUN`, nunca "limpo".
+- A parede da `main` o job `branch-protection` consulta. Lista vazia ou regra faltando falha o CI. A Factory nao cria nem edita o ruleset. Scanning de codigo continua sem consulta (`NOT_RUN`).
 - `--by` do gate e declarativo; quem garante o humano e a regra `ask` (mais `FACTORY_HUMANS` como allowlist opcional).
 - `verify-trail` so detecta truncamento/reescrita se voce guardar um **ancora** (hash de ponta) fora do alcance dos agentes (`verify-trail --anchor <hash>`); sem `FACTORY_TRAIL_KEY` um atacante local consegue refazer a cadeia.
 - Os workflows de CI/CD sao novos e **nao foram executados antes do primeiro PR que os contem**; `kind: ci` prova URL valida, nao que o CI existe (ver `ci-cd.md`).

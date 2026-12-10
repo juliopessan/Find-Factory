@@ -84,11 +84,11 @@ class TestRealWorkflows(unittest.TestCase):
         ci = self.text["ci.yml"]
         for ev in ("pull_request:", "pull_request_review:", "push:", "workflow_dispatch:"):
             self.assertIn(ev, ci)
-        for job in ("factory-tests", "product-tests", "workflow-lint", "wiki-check", "ready-report", "identify"):
+        for job in ("factory-tests", "product-tests", "workflow-lint", "wiki-check", "ready-report", "identify", "branch-protection"):
             self.assertRegex(ci, rf"(?m)^\s+name: {job}$")
         self.assertIn("github.event.review.state == 'approved'", ci)
         # Copilot: checks obrigatorios nao podem depender de `identify` (pulado satisfaz a protecao de branch)
-        for job in ("factory-tests", "workflow-lint", "wiki-check"):
+        for job in ("factory-tests", "workflow-lint", "wiki-check", "branch-protection"):
             block = re.search(rf"(?ms)^  {job}:\n(.*?)(?=^  \S|\Z)", ci).group(1)
             self.assertNotIn("needs:", block, job)
         pt = re.search(r"(?ms)^  product-tests:\n(.*?)(?=^  \S|\Z)", ci).group(1)

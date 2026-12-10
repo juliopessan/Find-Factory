@@ -1,7 +1,7 @@
 """Sobe o servidor real e confronta o mapa de features.
 
 Execucao local. Nao e PASS da Factory: falta URL em --ref (kind=observed ou ci).
-Entradas via=browser ficam NOT_RUN.
+Entradas via=browser sao abertas por tests.test_product_screen.
 """
 import json
 import sys
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "docs" / "specs" / "feature-map.json"
-EXPECT_KEYS = {"status", "ids", "erro"}
+EXPECT_KEYS = {"status", "ids", "erro", "contains"}
 
 
 def load_map():
@@ -42,24 +42,27 @@ class Quiet(load_handler()):
         return
 
 
+def decode(raw):
+    if not raw:
+        return {}
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw.decode("utf-8", "replace")
+
+
 def fetch(port, path):
     url = f"http://127.0.0.1:{port}{path}"
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
-            raw = response.read()
-            return response.status, json.loads(raw) if raw else {}
+            return response.status, decode(response.read())
     except urllib.error.HTTPError as exc:
         try:
             raw = exc.read()
             code = exc.code
         finally:
             exc.close()
-        if not raw:
-            return code, {}
-        try:
-            return code, json.loads(raw)
-        except json.JSONDecodeError:
-            return code, {"raw": raw.decode("utf-8", "replace")}
+        return code, decode(raw)
 
 
 def mismatches(status, body, expect):
@@ -75,6 +78,10 @@ def mismatches(status, body, expect):
             found.append(f"ids {got} != {expect['ids']}")
     if "erro" in expect and (not isinstance(body, dict) or body.get("erro") != expect["erro"]):
         found.append(f"erro {body!r} != {expect['erro']!r}")
+    if "contains" in expect:
+        text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)
+        if expect["contains"] not in text:
+            found.append(f"nao contem {expect['contains']!r}")
     return found
 
 
@@ -108,14 +115,14 @@ class TestProductLive(unittest.TestCase):
             bad = mismatches(status, body, feature["expect"])
             self.assertEqual(bad, [], f"{feature['id']}: {bad}")
 
-    def test_browser_fica_not_run(self):
+    def test_browser_aponta_para_a_tela(self):
         browser = [f for f in self.mapa["features"] if f.get("via") == "browser"]
         self.assertGreaterEqual(len(browser), 1)
         for feature in browser:
-            self.assertTrue(feature.get("page"), feature["id"])
-            self.assertTrue(feature.get("reach"), feature["id"])
-            page = ROOT / feature["page"]
-            self.assertTrue(page.is_file(), feature["page"])
+            self.assertEqual(feature.get("page"), "/", feature["id"])
+            self.assertEqual(set(feature.get("fill") or {}), {"inicio", "fim"}, feature["id"])
+            self.assertTrue(feature.get("expect_text"), feature["id"])
+            self.assertIn(feature.get("expect_in"), ("#erro", "#lista"), feature["id"])
 
 
 if __name__ == "__main__":

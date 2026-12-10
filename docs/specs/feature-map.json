@@ -1,6 +1,6 @@
 {
   "product": "pedidos-demo",
-  "note": "Mapa do que o agente executa de verdade. via=http sobe o servidor e bate na rota. via=browser descreve a tela e fica NOT_RUN ate alguem abrir a pagina.",
+  "note": "Mapa do que o agente executa de verdade. via=http sobe o servidor e bate na rota. via=browser abre a tela no Chromium, preenche o formulario e le o que apareceu.",
   "features": [
     {
       "id": "lista-sem-filtro",
@@ -51,12 +51,38 @@
       "expect": {"status": 404}
     },
     {
-      "id": "filtro-na-tela",
+      "id": "pagina-do-filtro",
+      "via": "http",
+      "method": "GET",
+      "path": "/",
+      "reach": "a tela servida na mesma origem de /pedidos",
+      "expect": {"status": 200, "contains": "id=\"filtro\""}
+    },
+    {
+      "id": "script-do-filtro",
+      "via": "http",
+      "method": "GET",
+      "path": "/filters.js",
+      "reach": "o script que a tela carrega",
+      "expect": {"status": 200, "contains": "fetch(\"/pedidos?\""}
+    },
+    {
+      "id": "filtro-na-tela-recusa",
       "via": "browser",
-      "page": "src/ui/index.html",
-      "reach": "abrir a pagina, preencher inicio e fim no form#filtro e enviar",
-      "shows": ["#erro", "#lista"],
-      "note": "filters.js chama GET /pedidos. Abrir a tela e conferir a lista fica para quem tem browser."
+      "page": "/",
+      "reach": "abrir /, preencher fim antes do inicio e enviar o form#filtro",
+      "fill": {"inicio": "2026-12-02T00:00", "fim": "2026-12-01T00:00"},
+      "expect_in": "#erro",
+      "expect_text": "Filtro invalido: fim anterior ao inicio"
+    },
+    {
+      "id": "filtro-na-tela-lista",
+      "via": "browser",
+      "page": "/",
+      "reach": "abrir /, filtrar o dia 2026-12-01 e ler a lista",
+      "fill": {"inicio": "2026-12-01T00:00", "fim": "2026-12-01T23:59"},
+      "expect_in": "#lista",
+      "expect_text": "#2 Bruno"
     }
   ]
 }

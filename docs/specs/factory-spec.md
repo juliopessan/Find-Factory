@@ -99,6 +99,8 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
+Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium e executa as entradas `via: browser` (job `product-tests`; sem o pacote `playwright` o discover da fabrica pula). As duas sao execucao local. Nao viram PASS: falta `--ref` com URL (`kind=observed` ou `ci`).
+
 ## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
 
 | Camada | O que garante | O que NAO garante |

@@ -36,8 +36,8 @@
       "Bash(python3 factory/ci_lint_workflows.py *)"
     ],
     "ask": [
-      "Bash(*factory.py*gate*approve*)",
-      "Bash(*factory.py*gate*refuse*)"
+      "Bash(*factory.py*gate*merge*approve*)",
+      "Bash(*factory.py*gate*merge*refuse*)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

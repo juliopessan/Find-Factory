@@ -8,9 +8,9 @@
      * card em `qa`:    somente fatias de dono `docs` (agente de docs apos o QA, ex.: openwiki/).
    Qualquer outra coluna: bloqueado. Branch `factory/FF-*` sem card valido, HEAD solto e nomes
    parecidos (factory/FF-001-x, factory/ff-001) tambem sao bloqueados.
-3. `.claude/`, `.cursor/hooks.json`, `.cursor/hooks/`, `.mcp.json`, `.github/` (workflows) e `factory/*.py|.sh`
-   fora de branch de card pedem confirmacao (`ask`): os hooks nao desligam a si mesmos sem um humano ver.
-   No Cursor, o adaptador transforma esse `ask` em `deny` (o host nao confirma `preToolUse`).
+3. Fora de branch de card a escrita segue. A confirmacao humana e o merge
+   (gate `merge` e o merge do PR). Estado, HEAD solto, branch parecida com card
+   e fatia errada continuam bloqueados.
 """
 import json
 import os
@@ -24,10 +24,6 @@ from _common import PROJECT, deny, factory_home, read_input
 STATE_DIRS = ("cards", "specs", "reports")
 STATE_FILES = ("trail.jsonl", "dispatch.jsonl", ".lock")
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
-SELF_PROTECT_RE = re.compile(
-    r"(^|/)(\.claude/(hooks|agents|commands)/.+|\.claude/settings(\.local)?\.json|\.mcp\.json|\.github/.+"
-    r"|factory/[^/]+\.(py|sh|json)|\.cursor/hooks\.json|\.cursor/hooks/.+)$"
-)
 
 
 def git(top, *args):
@@ -57,12 +53,6 @@ def state_roots(top):
     extra = [Path(os.path.realpath(Path(common).parent / "factory"))] if common else []
     extra.append(Path(os.path.realpath(PROJECT / "factory")))
     return roots + [r for r in extra if r not in roots]
-
-
-def ask(reason):
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
-                                             "permissionDecisionReason": f"[Find Factory] {reason}"}}))
-    sys.exit(0)
 
 
 def main():
@@ -102,9 +92,6 @@ def main():
     if not branch and not in_card_ctx:
         deny("HEAD solto (detached): faca checkout de uma branch antes de escrever; escopo de card nao pode ser verificado")
     if not in_card_ctx:
-        rel = os.path.relpath(path, top)
-        if SELF_PROTECT_RE.search(rel.replace(os.sep, "/")):
-            ask(f"{rel} controla hooks, agentes ou o proprio nucleo da Factory; confirme a alteracao")
         return
     if not m:
         deny(f"branch '{branch or 'HEAD solto'}' parece de card mas nao e exatamente factory/FF-NNN: escopo nao verificavel")

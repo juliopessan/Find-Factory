@@ -96,13 +96,18 @@ class Core(unittest.TestCase):
         self.assertEqual(self.cli("move", cid, "done"), 1)
 
     # gates e plano
-    def test_agent_cannot_approve_gate(self):
+    def test_agent_approves_implementation_and_cannot_approve_merge(self):
         self.cli("open", "--title", "t", "--request", "r", "--criterion", "c")
         self.cli("triage", "FF-001")
         self.cli("gate", "FF-001", "implementation", "suspend")
+        self.assertEqual(self.cli("gate", "FF-001", "implementation", "approve", "--by", "chief-of-staff"), 0)
+        self.cli("plan", "FF-001", "--slice", "backend:src/api/")
+        self.cli("move", "FF-001", "build")
+        self.cli("move", "FF-001", "qa")
+        self.cli("gate", "FF-001", "merge", "suspend")
         for role in ("qa", "chief-of-staff", "Builder"):
-            self.assertEqual(self.cli("gate", "FF-001", "implementation", "approve", "--by", role), 1)
-        self.assertEqual(self.cli("gate", "FF-001", "implementation", "approve", "--by", "joana"), 0)
+            self.assertEqual(self.cli("gate", "FF-001", "merge", "approve", "--by", role), 1)
+        self.assertEqual(self.cli("gate", "FF-001", "merge", "approve", "--by", "joana"), 0)
 
     def test_plan_rejects_forbidden_areas(self):
         self.cli("open", "--title", "t", "--request", "r", "--criterion", "c")

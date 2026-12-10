@@ -1,6 +1,6 @@
 # Find Factory - especificacao
 
-Fabrica de software agentica do pedido ao PR em rascunho (aberto logo apos o build, para o CI rodar antes do QA). **Autonomia total entre gates; tres gates humanos.**
+Fabrica de software agentica do pedido ao PR em rascunho (aberto logo apos o build, para o CI rodar antes do QA). **Autonomia ate o merge; o unico gate humano e o merge.**
 Este documento e a fonte da verdade das regras; cada regra aponta onde e aplicada por MAQUINA, nao por prompt.
 
 ## Maquina de estados do card
@@ -49,7 +49,7 @@ Riscos desta ordem:
 
 | Problema observado | Ajuste |
 |---|---|
-| Fatia esquecida depois do gate 1 virava card de remendo | `architect` mapeia as fatias **antes** do gate 1 (chief-of-staff). Se ainda faltar: `replan <id> --reason`, que devolve o card a `ready` e exige nova decisao humana no gate `implementation`. O historico das fatias fica em `replans`. |
+| Fatia esquecida depois do gate 1 virava card de remendo | `architect` mapeia as fatias **antes** do gate 1 (chief-of-staff). Se ainda faltar: `replan <id> --reason`, que devolve o card a `ready` e pede nova aprovacao do gate `implementation` (o orquestrador registra, sem pergunta). O historico das fatias fica em `replans`. |
 | Rotas dinamicas do Next.js (`[locale]`, `[...slug]`) recusadas nas fatias (#17) | `canon` aceita colchete so como segmento inteiro de rota dinamica; glob (`[abc]x`, `*`, `{a,b}`) continua invalido. |
 | Verificacao so possivel no stg (chave real, tela sem dados) ficava so no texto do PR | `followup <id> --add` antes do `done`; `followups` lista as abertas de todos os cards; so humano fecha (`--done N --by`). Vale mesmo com o card em `done`. |
 | `Closes #N` nao fecha issue quando o merge vai para branch que nao e a padrao | `open --issue N` / `link-issue`; o gate `release` aprovado lista as issues ligadas e os followups abertos. |
@@ -62,7 +62,7 @@ Riscos desta ordem:
 | Invariante | CLI (`factory.py`) | Hook | Permissao | MCP |
 |---|---|---|---|---|
 | So o chief-of-staff abre card | `open` recusa outro ator | | | nao expoe `open` |
-| Gate so por humano | `--by` obrigatorio e nao pode ser nome de agente | | `ask` em `gate approve/refuse` (o harness pede confirmacao a pessoa) | nao expoe gate |
+| Humano so no merge | gate `merge`: `--by` obrigatorio e nao pode ser nome de agente. `implementation` e `release` o orquestrador registra | | `ask` so em `gate merge approve/refuse` | nao expoe gate |
 | Estado so muda pelo CLI | escrita atomica + lock + trilha encadeada | `scope_guard` nega Write/Edit em cards/specs/reports/trilha; `bash_guard` nega `>`/`sed -i`/`rm`/`cp` neles | | somente leitura (+`ingest`) |
 | Builder so escreve na propria fatia | `scope-check`, `ingest` (files_changed fora = FAIL) | `scope_guard`: em branch `factory/FF-NNN`, so dentro das fatias e so com card em `build` | | `factory_scope_check` |
 | Nao existe merge / approve de PR / force-push | `delivery --kind merge` recusado | `bash_guard`: `git merge`, `gh pr merge/ready/review --approve`, endpoints `/merge`, `/reviews`, `auto_merge`, mutations GraphQL, `push --force/-f/+ref`, push em main/master | `deny` | |
@@ -73,7 +73,7 @@ Riscos desta ordem:
 | Sem segredo | `triage` bloqueia | `prompt_guard` (pedido), `bash_guard` (comando) | | |
 | Trilha confiavel | hash encadeado; `verify-trail` | `session_start` alerta se quebrada | | `factory_verify_trail` |
 | Falha nao gira em loop | `rework` max 2, depois `blocked` | | | |
-| Workflows nao furam os gates | | `scope_guard`: `.github/` e area proibida ao builder e pede `ask` fora de branch de card | | `workflow-lint` (CI, em todo PR): SHA fixado, `permissions`, sem `pull_request_target`, sem injecao, sem auto-merge, PR de workflow em rascunho |
+| Workflows nao furam os gates | | `scope_guard`: em branch de card, `.github/` continua fora da fatia. Fora de card a escrita segue; a pessoa ve no merge | | `workflow-lint` (CI, em todo PR): SHA fixado, `permissions`, sem `pull_request_target`, sem injecao, sem auto-merge, PR de workflow em rascunho |
 | Execucao real de testes | `evidence --kind ci --ref <URL da execucao>` | | | CI: `product-tests`/`factory-tests` (ver `ci-cd.md`) |
 | Docs (OpenWiki) atuam DEPOIS do QA | `docs_after_qa`: `plan` exige a fatia `docs:openwiki/`; `move review` exige `openwiki-update` do papel `docs`, mais novo que o ultimo QA/Security; `ingest` do docs so com o card em `qa` | `scope_guard`: com o card em `qa` so se escreve na fatia de dono `docs`; em `build` so nas fatias de codigo | | `openwiki_*` (MCP) so no agente `docs` |
 
@@ -99,20 +99,20 @@ Desfecho (calculado, nunca digitado):
 - `aceito`: ha PASS com `ci`/`observed` **e** nenhum NOT_RUN.
 - `aceito-com-ressalvas`: todo o resto (inclui "so lido, nada executado").
 
-Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. As duas sao execucao local. Nao viram PASS: falta `--ref` com URL (`kind=observed` ou `ci`).
+Verificacao ao vivo do produto de exemplo: `tests.test_product_live` sobe o servidor real e confronta as entradas `via: http` de `docs/specs/feature-map.json`. `tests.test_product_screen` abre a tela no Chromium quando o pacote `playwright` esta instalado; sem ele o discover pula, e com `FACTORY_SCREEN=required` a ausencia falha em vez de pular. O job `product-tests` instala o Playwright, sobe o Chromium e roda as duas com `FACTORY_SCREEN=required`. Nao viram PASS so por existirem: falta `--ref` com URL (`kind=observed` ou `ci`).
 
 ## Onde esta a parede de verdade (e onde esta o cinto de seguranca)
 
 | Camada | O que garante | O que NAO garante |
 |---|---|---|
 | **GitHub (branch protection / rulesets)** | Ninguem mescla na `main` sem PR e sem aprovacao humana; sem force-push; sem apagar a branch. **E a unica parede real contra merge indevido.** A Factory nao consegue consultar nem alterar isso. | Precisa ser ligada por voce (README, passo "Proteja a main"). |
-| `ask` em `gate approve/refuse` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar a decisao de um gate. | Depende de a permissao `ask` nao ter sido removida. |
+| `ask` so no gate `merge` (settings.json) | O harness pede confirmacao a uma pessoa antes de registrar approve/refuse do merge. Os outros gates seguem. | Depende de a permissao `ask` nao ter sido removida. O merge do GitHub continua sendo a parede. |
 | CLI `factory.py` | Regras de estado, evidencia, escopo, trilha encadeada (HMAC se `FACTORY_TRAIL_KEY`). | `--actor` e declarativo; sem a `tools` do agente, qualquer processo local pode chamar o CLI. |
 | `tools` de cada agente (frontmatter) | Builder tem Bash so para verificacao local (lista do `bash_guard` estrito, papel `builder`); reviewers nao tem Write. | So vale para os agentes `.claude/agents/*` carregados (se um agente generico for usado, nao vale). |
 | `bash_guard` **estrito** (subagentes) | Lista de permissao: leitores so leem; `pr-review` so comenta; `integrations` so abre issue/work item/PR em rascunho; `builder` so roda verificacao local (sem watch, sem instalar pacote, sem script do `package.json`). | Rodar teste e executar codigo do proprio worktree: o builder pode escrever um teste que faz qualquer coisa que o processo do teste puder. O limite e o worktree isolado e a revisao humana, nao o hook. | Depende de o hook receber `agent_id` do subagente (ou `FACTORY_BASH_MODE=strict`). |
 | `bash_guard` **principal** (sessao do orquestrador/humano) | Cinto de seguranca por tokens contra erro e prompt injection: aspas, escapes, variaveis atribuidas antes, `sh -c`, `eval`, `find -exec`, flags combinadas de push, endpoints `gh api`. | **Nao e sandbox**: `python3 -c`, scripts externos, `$(...)` no lugar do executavel sao bloqueados quando detectados, mas codigo arbitrario via interpretador continua possivel. |
 | `scope_guard` | Em branch de card so se escreve nas fatias certas, na coluna certa; estado da Factory nunca por Write/Edit; falha fechada. | Escrita por shell nao passa por ele (por isso o builder nao tem Bash). |
-| Host Cursor | `.cursor/hooks/adapt.py` executa os mesmos quatro guards. Nao ha segunda politica. | `preToolUse` deste host nao aplica `ask`: auto-protecao (`.claude/`, `.cursor/hooks`, `factory/*.py`, `.github/`) vira `deny`. O humano edita esses arquivos no editor. |
+| Host Cursor | `.cursor/hooks/adapt.py` executa os mesmos quatro guards. Nao ha segunda politica. | Escrita segue sem pausa. Merge, force-push, push em branch protegida e estado da Factory continuam `deny`. |
 
 ## Riscos residuais (honestidade)
 

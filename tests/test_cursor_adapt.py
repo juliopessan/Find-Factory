@@ -61,13 +61,12 @@ class TestCursorAdapt(unittest.TestCase):
         self.assertEqual(out["permission"], "deny")
         self.assertIn("factory.py", out["agent_message"])
 
-    def test_cursor_hook_edit_is_denied_not_asked(self):
+    def test_cursor_hook_edit_is_allowed_until_merge(self):
         repo = Path(tempfile.mkdtemp())
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
         target = str(repo / ".cursor" / "hooks" / "adapt.py")
         out = self.adapt("preToolUse", {"tool_name": "Write", "tool_input": {"path": target}, "cwd": str(repo)})
-        self.assertEqual(out["permission"], "deny")
-        self.assertNotIn("ask", out["permission"])
+        self.assertEqual(out, {"permission": "allow"})
 
     def test_readme_write_on_a_normal_branch_is_allowed(self):
         repo = Path(tempfile.mkdtemp())

@@ -48,21 +48,24 @@ class Base(unittest.TestCase):
 
 
 class TestGates(Base):
-    def test_1_agent_names_in_disguise_cannot_approve(self):  # achado 1
-        cid = self.new_card()
-        self.cli("gate", cid, "implementation", "suspend")
+    def test_1_agent_names_in_disguise_cannot_approve_merge(self):  # achado 1
+        cid = self.new_card("qa")
+        self.cli("gate", cid, "merge", "suspend")
         for by in ("Chief_of_Staff", "Ｑａ", "qa​", "chief‑of‑staff", "architect-",
                    " ", "​", "qa-bot", "Security", "PR Review", "pr_review", "BUILDER"):
-            self.assertEqual(self.cli("gate", cid, "implementation", "approve", "--by", by), 1, repr(by))
-        self.assertEqual(F.load(cid)["gates"]["implementation"], "suspended")
-        self.assertEqual(self.cli("gate", cid, "implementation", "approve", "--by", "Julio Pessan"), 0)
+            self.assertEqual(self.cli("gate", cid, "merge", "approve", "--by", by), 1, repr(by))
+        self.assertEqual(F.load(cid)["gates"]["merge"], "suspended")
+        self.assertEqual(self.cli("gate", cid, "merge", "approve", "--by", "Julio Pessan"), 0)
 
-    def test_1b_allowlist_of_humans(self):
+    def test_1b_allowlist_of_humans_applies_to_merge(self):
         os.environ["FACTORY_HUMANS"] = "julio, joana"
-        cid = self.new_card()
-        self.cli("gate", cid, "implementation", "suspend")
-        self.assertEqual(self.cli("gate", cid, "implementation", "approve", "--by", "maria"), 1)
-        self.assertEqual(self.cli("gate", cid, "implementation", "approve", "--by", "Julio"), 0)
+        ready = self.new_card()
+        self.cli("gate", ready, "implementation", "suspend")
+        self.assertEqual(self.cli("gate", ready, "implementation", "approve", "--by", "chief-of-staff"), 0)
+        cid = self.new_card("qa")
+        self.cli("gate", cid, "merge", "suspend")
+        self.assertEqual(self.cli("gate", cid, "merge", "approve", "--by", "maria"), 1)
+        self.assertEqual(self.cli("gate", cid, "merge", "approve", "--by", "Julio"), 0)
 
     def test_10_gate_column_rules(self):  # achado 10
         cid = self.new_card()

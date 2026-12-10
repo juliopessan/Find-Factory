@@ -660,8 +660,11 @@ def cmd_gate(a):
     else:
         if state != "suspended":
             raise FactoryError(f"gate {a.name} nao esta suspenso")
-        if not a.by or not is_human(a.by):
-            raise FactoryError("gate so e decidido por humano identificado (--by); agente nao pode aprovar nem recusar")
+        if a.name == "merge":
+            if not a.by or not is_human(a.by):
+                raise FactoryError("gate merge so e decidido por humano identificado (--by); agente nao pode aprovar nem recusar")
+        else:
+            a.by = a.by or a.actor
         c["gates"][a.name] = "approved" if a.action == "approve" else "refused"
     save(c)
     trail(a.id, a.by or a.actor, f"gate_{a.name}_{a.action}")
@@ -680,7 +683,7 @@ def cmd_gate(a):
 
 def cmd_replan(a):
     """Fatia faltando depois do gate 1: o card volta para 'ready' e o gate implementation
-    precisa de nova decisao humana. Nada do que ja foi feito no worktree e apagado."""
+    volta a pendente. Nada do que ja foi feito no worktree e apagado."""
     c = load(a.id)
     require_mutable(c)
     if c["column"] not in ("build", "qa"):
@@ -693,7 +696,7 @@ def cmd_replan(a):
     c.setdefault("replans", []).append({"from": src, "reason": a.reason.strip(), "slices": c["slices"], "ts": now()})
     save(c)
     trail(a.id, a.actor, "replan", f"{src}->ready: {a.reason.strip()}")
-    print("ready: suspenda e peca de novo o gate implementation, depois rode plan com as fatias completas")
+    print("ready: suspenda e aprove de novo o gate implementation, depois rode plan com as fatias completas")
 
 
 def cmd_plan(a):

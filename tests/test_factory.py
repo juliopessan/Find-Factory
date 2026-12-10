@@ -66,12 +66,12 @@ class TestGatesAndPlan(Base):
         self.run_cli("triage", cid)
         self.assertEqual(self.run_cli("move", cid, "build"), 1)
 
-    def test_approve_requires_human_and_suspension(self):
+    def test_implementation_needs_suspension_and_runs_without_human(self):
         cid = self.open_card()
         self.run_cli("triage", cid)
-        self.assertEqual(self.run_cli("gate", cid, "implementation", "approve", "--by", "j"), 1)
+        self.assertEqual(self.run_cli("gate", cid, "implementation", "approve", "--by", "chief-of-staff"), 1)
         self.run_cli("gate", cid, "implementation", "suspend")
-        self.assertEqual(self.run_cli("gate", cid, "implementation", "approve"), 1)
+        self.assertEqual(self.run_cli("gate", cid, "implementation", "approve"), 0)
 
     def test_overlapping_slices_block(self):
         cid = self.ready_approved(("frontend:src/ui/", "backend:src/ui/forms"))

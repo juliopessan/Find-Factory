@@ -23,7 +23,7 @@ Invariantes (aplicadas por CLI, hooks, permissoes e MCP, nao so por prompt):
 5. Em branch `factory/FF-NNN` so se escreve dentro das fatias do card e dentro do proprio worktree: com o card em `build`, as fatias de codigo (builder); com o card em `qa`, **somente a fatia `docs`** (agente de docs apos o QA, `docs_after_qa`). Nas demais colunas, nada.
 6. PASS exige referencia; so CI/execucao observada conta como execucao; teste do produto sem isso e `NOT_RUN`.
 7. Fatias disjuntas; onda <= 5; falha -> `rework` (max 2) -> `blocked`.
-8. Subagentes rodam em modo estrito (lista de permissao no `bash_guard`); a protecao de branch do GitHub e a parede final.
+8. Subagentes rodam em modo estrito (lista de permissao no `bash_guard`). A protecao de branch do GitHub e a parede final; o job `branch-protection` le as regras ativas e falha se a parede nao estiver de pe.
 
 Sessao do projeto = `chief-of-staff` (`"agent"` em `.claude/settings.json`). Time Mac/Windows, `python3 factory/doctor.py` e roteiro de aceitacao: `docs/specs/team-setup.md`.
 

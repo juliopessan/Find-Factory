@@ -1,8 +1,10 @@
 """Abre a tela no Chromium e executa as entradas via=browser do mapa.
 
-Sem o pacote playwright o teste e pulado. O job product-tests instala o Chromium e roda de verdade.
+Sem playwright, o discover da fabrica pula. Com FACTORY_SCREEN=required (job product-tests) a ausencia falha.
+A espera e pelo texto esperado: o #lista ja existe vazio no HTML e um wait no elemento passaria cedo demais.
 Execucao local. Nao e PASS da Factory: falta URL em --ref.
 """
+import os
 import threading
 import unittest
 from http.server import HTTPServer
@@ -10,14 +12,20 @@ from http.server import HTTPServer
 from tests.test_product_live import Quiet, load_map
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:
-    sync_playwright = None
+    expect = sync_playwright = None
 
 
-@unittest.skipUnless(sync_playwright, "playwright ausente: a tela roda no job product-tests")
+def screen_required():
+    return os.environ.get("FACTORY_SCREEN") == "required"
+
+
+@unittest.skipUnless(sync_playwright or screen_required(), "playwright ausente")
 class TestProductScreen(unittest.TestCase):
     def test_filtro_na_tela(self):
+        if sync_playwright is None:
+            self.fail("FACTORY_SCREEN=required e o pacote playwright nao esta instalado")
         features = [f for f in load_map()["features"] if f.get("via") == "browser"]
         self.assertGreaterEqual(len(features), 1)
         httpd = HTTPServer(("127.0.0.1", 0), Quiet)
@@ -34,9 +42,7 @@ class TestProductScreen(unittest.TestCase):
                         for name, value in feature["fill"].items():
                             page.locator(f'input[name="{name}"]').fill(value)
                         page.locator("#filtro button").click()
-                        page.locator(feature["expect_in"]).wait_for()
-                        text = page.locator(feature["expect_in"]).inner_text()
-                        self.assertIn(feature["expect_text"], text, feature["id"])
+                        expect(page.locator(feature["expect_in"])).to_contain_text(feature["expect_text"], timeout=5000)
                 finally:
                     browser.close()
         finally:

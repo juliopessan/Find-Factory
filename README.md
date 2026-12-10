@@ -188,7 +188,7 @@ Confira com `python3 factory/openwiki_driver.py doctor` (binário, handshake e a
 
 O job `branch-protection` lê as regras ativas da `main` e falha se faltar alguma. A fábrica não cria nem edita o ruleset. No GitHub, o ruleset da `main` precisa:
 
-- exigir **pull request** antes de mesclar e **pelo menos 1 aprovação**;
+- exigir **pull request** antes de mesclar. Com um operador só, deixe as aprovações em **0**: o ato humano é mesclar o PR depois que os checks passam. Com um segundo revisor, suba esse número;
 - exigir os **checks** `identify`, `factory-tests`, `product-tests`, `workflow-lint`, `wiki-check` e `branch-protection` ([o que cada um faz](docs/specs/ci-cd.md));
 - **bloquear force-push** e **bloquear a exclusão** da branch;
 - não permitir *bypass* para quem roda a fábrica.
@@ -285,7 +285,7 @@ docs/specs/          factory-spec · harness-playbook · openwiki-integration ·
                      strict-allowlist · ocr-delegate · review-rules.json · licoes-endurecimento-guard · patches/ (alterações protegidas, aplicadas por humano)
 tools/               review_rules.py (regras de revisão por caminho)
                      prd-marketplace-b2b (SPEC padrão) · templates/feature.md
-src/ · tests/        produto de exemplo (pedidos-demo). O mapa docs/specs/feature-map.json diz o que executar: HTTP no servidor real e a tela no Chromium
+src/ · tests/        produto de exemplo (pedidos-demo). feature-map.json e o que o CI executa no produto; factory-map.json e o ciclo do open ao done no CLI
 ```
 
 ## Limites, ditos com franqueza
@@ -295,7 +295,7 @@ src/ · tests/        produto de exemplo (pedidos-demo). O mapa docs/specs/featu
 - Hook, workflow e `factory/` o agente altera no caminho; a revisão dessa mudança é o merge do PR. O time deve reiniciar o Claude Code depois de puxar a `main`.
 - Suíte da fábrica verde não abre a tela. Quem abre é `product-tests`. Passagem local não vira `PASS`: falta a URL do job.
 - Rota nova em `src/api/server.py` ou campo novo no formulário, sem entrada em `docs/specs/feature-map.json`, falha o teste. O mapa é o que o CI executa.
-- O job `branch-protection` lê a parede e falha se ela não estiver de pé. A fábrica não altera o ruleset. Scanning de código continua sem consulta.
+- O job `branch-protection` lê a parede e falha se faltar PR, o número de aprovações, um check, o bloqueio de force-push ou o de exclusão. Com um operador só, 0 aprovações é a parede: o ato humano é mesclar o PR verde. A fábrica não altera o ruleset. Scanning de código continua sem consulta.
 - Não há avaliação cega do orquestrador. Nada mede, com um pedido novo, se ele para só no merge.
 - `kind: ci` prova que a referência é uma URL válida — não que o CI existe. Confira o link.
 - Cards em paralelo que mexem em `openwiki/` podem conflitar no merge; regenere a wiki em vez de resolver à mão.

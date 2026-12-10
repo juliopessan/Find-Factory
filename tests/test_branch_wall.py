@@ -33,12 +33,17 @@ class TestBranchWall(unittest.TestCase):
         self.assertIn("main permite apagar a branch", found)
         self.assertIn("main nao exige checks de status", found)
 
-    def test_approval_and_missing_check_are_gaps(self):
+    def test_solo_operator_with_zero_approvals_is_a_wall(self):
         rules = wall()
         rules[0]["parameters"]["required_approving_review_count"] = 0
+        self.assertEqual(W.gaps(rules), [])
+
+    def test_approval_count_must_be_a_number_and_checks_must_be_complete(self):
+        rules = wall()
+        del rules[0]["parameters"]["required_approving_review_count"]
         rules[3]["parameters"]["required_status_checks"] = [{"context": "identify"}]
         found = W.gaps(rules)
-        self.assertIn("main nao exige pelo menos 1 aprovacao", found)
+        self.assertIn("main nao declara quantas aprovacoes o pull request exige", found)
         self.assertTrue(any("product-tests" in item and "branch-protection" in item for item in found))
 
     def test_cli_fails_closed_on_empty_and_passes_on_the_wall(self):

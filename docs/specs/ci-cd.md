@@ -20,7 +20,7 @@ O job `cross-platform` (macOS e Windows) e **informativo**: `continue-on-error`,
 
 ## Checks para a protecao de branch (nomes exatos)
 
-O job `branch-protection` le `GET /repos/{o}/{r}/rules/branches/main` e falha se a `main` nao exigir PR, pelo menos 1 aprovacao, os checks abaixo, e o bloqueio de force-push e de exclusao. Checks obrigatorios: `identify`, `factory-tests`, `product-tests`, `workflow-lint`, `wiki-check`, `branch-protection`.
+O job `branch-protection` le `GET /repos/{o}/{r}/rules/branches/main` e falha se a `main` nao exigir PR, um numero de aprovacoes inteiro (0 vale para um operador so), os checks abaixo, e o bloqueio de force-push e de exclusao. Checks obrigatorios: `identify`, `factory-tests`, `product-tests`, `workflow-lint`, `wiki-check`, `branch-protection`.
 
 ## Do CI para a Factory: evidencia `ci`
 

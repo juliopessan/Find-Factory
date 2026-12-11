@@ -1,75 +1,78 @@
 # Find Factory
 
-**Uma fábrica de software de agentes: do pedido ao pull request em rascunho, com uma decisão humana no merge e nenhuma afirmação sem prova.**
+Pedir uma mudança a um assistente parece ganho de tempo até a hora de confiar nela. Ele escreve, diz que testou e abre o PR. O que você poupou na digitação volta na conferência: ninguém registra o que rodou, o que ficou de fora, nem se a edição saiu do lugar combinado.
+
+**A Find Factory tira você do meio da esteira.** O pedido vira card, as fatias andam em paralelo, o PR nasce em rascunho e o CI executa o produto e o ciclo da fábrica. Você entra no fim: autoriza o gate merge e mescla o PR com os checks verdes. Acelerar aqui é encurtar a espera. A qualidade é o que impede esse ganho de voltar como retrabalho.
 
 ```
-Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs (OpenWiki) → Gate merge
+Pedido → Triagem → Plano → Construção ∥ → PR em rascunho → CI → QA · Security → Docs → Gate merge → Você mescla
 ```
-
-*Em vez de confiar na palavra de um assistente que diz "funcionou", a fábrica exige a execução. A decisão que continua sua é o merge.*
 
 ---
 
-## O cenário atual
-
-Hoje, quando você pede uma mudança a um assistente de IA, ele escreve o código, diz que testou e abre o PR. **A palavra do assistente é a única evidência** — ninguém sabe o que foi de fato executado, o que ficou sem verificar, nem se ele mexeu onde não devia.
+## O custo de parar no "funcionou"
 
 ```mermaid
 flowchart LR
-    A[Pedido] --> B[Conversa com o assistente] --> C[Código] --> D["'Funciona!'"] --> E[PR / merge]
+    A[Pedido] --> B[Conversa com o assistente] --> C[Código] --> D["Funcionou"] --> E[PR / merge]
 ```
 
-> **A limitação:** sem gates, sem escopo e sem prova, um PR "verde" pode esconder tudo o que ninguém conferiu.
+Sem escopo, sem execução e sem registro, cada pedido pede uma segunda rodada humana. A esteira acelera a escrita e atrasa a entrega.
 
-## O que muda
+## O que a esteira faz
 
-A fábrica é uma **evolução** desse mesmo caminho, não uma reconstrução. O pedido continua sendo seu, e a decisão de mesclar continua sendo humana. Mudam as quatro etapas do meio: quem organiza, quem constrói, o que conta como prova e o que chega ao PR.
+O pedido continua seu. A construção segue sem pausa. A prova chega antes da sua decisão.
 
 ```mermaid
 flowchart LR
-    A[Pedido] --> B["Chief of Staff: triagem e plano; gate implementation sem pausa"] --> C["Construtores em paralelo, presos às suas fatias"] --> P["PR em rascunho logo após o build; o CI roda"] --> D["QA · Security leem o CI; depois Docs (OpenWiki): evidência tipada"] --> E["Gate merge humano (PR segue em rascunho; o merge no GitHub é seu)"]
+    A[Pedido] --> B[Triagem e plano] --> C[Build em paralelo] --> P[PR em rascunho] --> D[CI executa] --> E[Você mescla]
     classDef hl fill:#FF5800,stroke:#C43E00,color:#12100E;
     class B,C,P,D,E hl;
 ```
 
 O ciclo, por papel (10 agentes em `.claude/agents/`):
 
-| Etapa | Quem | O que a máquina garante (não o prompt) |
+| Etapa | Quem | O que a máquina garante |
 |---|---|---|
 | Triagem | **Chief of Staff** (único que abre card) | Pedido vago, com segredo ou com force-push vai para `blocked` |
 | Plano | **Architect** | Fatias com dono e caminho; fatias sobrepostas travam o card |
-| Gate implementation | **Chief of Staff** | Registra a aprovação e segue; não para |
+| Gate implementation | **Chief of Staff** | Registra a aprovação e segue |
 | Construção | **Builder** + donos **Frontend** / **Backend** | Só escreve na própria fatia, com o card em `build`; sem Bash |
 | Entrega (abertura) | **Integrations** | Logo após o build: issue / work item e PR **em rascunho**, para o CI rodar antes do QA; nunca merge, nunca approve |
 | Verificação | **QA** · **Security** · **PR Review** | Só leem; leem os check-runs do PR (`kind=ci` com a URL do job); `PASS` exige referência; teste do produto sem CI é `NOT_RUN` |
 | Docs | **Docs** + [OpenWiki](https://github.com/juliopessan/openwiki) | Entra **depois do QA**; só escreve em `openwiki/`; sem ele, o card não vai a `review` |
 | Entrega (registro) | **Chief of Staff** | Com o card em `review` e o gate merge aprovado, registra a entrega (URLs reais); a Factory não tem merge |
-| Gate merge | **Você** | Única parada: autoriza o registro da entrega e a promoção do PR a pronto para revisão. Não é o merge do Git |
-| Gate release | **Chief of Staff** | Depois do merge real no GitHub, registra sem nova pergunta |
+| Gate merge | **Você** | A pausa da esteira: autoriza o registro da entrega e a promoção do PR a pronto para revisão |
+| Merge no GitHub | **Você** | O clique que atualiza a `main`, no PR cujo CI já passou |
+| Gate release | **Chief of Staff** | Depois do merge real, registra e segue |
 
-Vários pedidos andam juntos (até 5 por onda), cada um no seu `git worktree`, sem pisar nos arquivos do outro. Se o QA reprova, o card volta ao builder — no máximo duas vezes; depois, pergunta a você.
+As mesmas travas rodam no Claude Code e no Cursor (`.cursor/hooks/adapt.py`). O host em que o agente escreve obedece à mesma regra.
 
-## O resultado
+Vários pedidos andam juntos, até 5 por onda, cada um no seu `git worktree`. Se o QA reprova, o card volta ao builder no máximo duas vezes. Na terceira, vai para `blocked`.
 
-- **Cada afirmação tem lastro.** "Lido no código" e "executado em CI" são coisas diferentes e aparecem diferentes. O que não foi executado chega ao PR como `NOT_RUN`, não escondido.
-- **Você decide o merge.** O resto do card, inclusive implementation e release, segue sem pausa.
-- **Nada vai para a `main` sem você.** A fábrica não tem comando de merge — e, no GitHub, a sua proteção de branch é a parede final.
-- **Mais pedidos ao mesmo tempo**, sem conflito de escopo.
-- **A documentação acompanha o código:** a wiki do repositório é atualizada por card, depois do QA.
-- **Tudo é auditável:** cada passo deixa uma linha numa trilha encadeada por hash; adulteração é detectada.
+## O que você ganha na entrega
 
-### Provas
+- **Menos espera no meio.** Implementation e release seguem. A pergunta fica no gate merge, e o merge no GitHub é o gesto seguinte.
+- **Mais pedidos ao mesmo tempo**, cada um na própria fatia, sem um pisar no arquivo do outro.
+- **Qualidade visível no PR.** "Lido no código" e "executado em CI" aparecem diferentes. O que não rodou chega como `NOT_RUN`.
+- **O CI executa de verdade.** O mapa do produto manda bater no servidor e abrir a tela. O mapa da fábrica manda percorrer o ciclo, do `open` ao `done`. Rota, campo ou comando fora do mapa falha o teste.
+- **A `main` só recebe pull request.** A fábrica não tem comando de merge. Com um operador só, o ruleset pede 0 aprovações: a parede é o PR mais os checks. O clique continua seu.
+- **A wiki sai com o card**, depois do QA, e cada passo fica numa trilha encadeada por hash.
 
-| | |
+### Provas na `main`
+
+Tudo abaixo é a [run 48676313754](https://github.com/juliopessan/Find-Factory/actions/runs/48676313754), o CI do merge do PR 46:
+
+| Prova | Resultado |
 |---|---|
-| Suíte da fábrica no CI | **278** testes, job `factory-tests` verde na [run 48669502159](https://github.com/juliopessan/Find-Factory/actions/runs/48669502159) |
-| Tela do produto no merge do PR 43 | `product-tests` **falhou** na [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687): Playwright 1.55.0 não tem Chromium para o ubuntu 26.04 do `ubuntu-latest`. O job agora instala o 1.65.2 |
-| Revisões adversariais independentes (núcleo e hooks) | 2; todo achado confirmado virou teste de regressão |
-| Ciclo real no produto de exemplo | 3 cards fechados → issues e **3 PRs em rascunho** ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
+| `factory-tests` | **288** testes, verde. Inclui o ciclo da fábrica e a parede da `main` |
+| `product-tests` | Pedidos, mapa ao vivo e a tela. `test_filtro_na_tela` passou |
+| `branch-protection` | Verde contra o ruleset ativo da `main` |
+| Ciclo no produto de exemplo | 3 cards fechados, com issues e PRs em rascunho ([#2](https://github.com/juliopessan/Find-Factory/pull/2), [#4](https://github.com/juliopessan/Find-Factory/pull/4), [#6](https://github.com/juliopessan/Find-Factory/pull/6)) |
 
-## A aceleração: os gargalos da esteira de dev, um a um
+## Onde a esteira ganha tempo
 
-A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um gargalo concreto da esteira — e nenhuma delas troca prova por promessa.
+Cada linha abaixo é um gargalo que hoje devolve o trabalho para uma pessoa. A fábrica tira a pessoa do meio e deixa a prova no lugar.
 
 | Gargalo da esteira hoje | Como a fábrica resolve | Ferramenta |
 |---|---|---|
@@ -83,11 +86,11 @@ A fábrica não é só "mais agentes". Cada ferramenta entra para fechar um garg
 | Custo de uso da assinatura cresce com o contexto | Context engineering determinístico: pacote por papel, teto de tokens, checkpoint reproduzível ao cruzar o limiar (400k na janela de 1M) | `brief(card, papel)` · `checkpoint(card)` · modelo e MCP por papel |
 | Time misto Mac/Windows, cada máquina de um jeito | Diagnóstico único, LF forçado, lock portável, CI em macOS e Windows | `factory/doctor.py` · `.gitattributes` · job `cross-platform` |
 | Espera opaca ("está travado?") | Progresso com verbos honestos na fábrica; no produto, estado "pensando" com a etapa real e acessível | `spinnerVerbs` · E10 do PRD |
-| Merge apressado | A fábrica não tem merge; PR sempre em rascunho; humano só no gate merge | `settings.json` (deny) · proteção da `main` |
+| Merge apressado | A fábrica não tem merge; o PR nasce em rascunho; você autoriza o gate merge e mescla o PR com o CI verde | `settings.json` (deny) · proteção da `main` |
 
-**O efeito na esteira:** o humano sai de digitar código e conferir palavra de assistente para decidir o merge. O resto anda sozinho, em paralelo, com lastro e com custo de tokens previsível.
+**O efeito:** você deixa de escrever o código e de refazer o teste que o assistente descreveu. A esteira entrega um PR em rascunho com o CI já executado. Você autoriza o gate merge e mescla. Velocidade e qualidade andam juntas porque o que não foi executado não se disfarça de pronto.
 
-**O próximo capítulo:** o primeiro produto construído assim é o marketplace B2B da FIND sobre Mercur. O [PRD padrão](docs/specs/prd-marketplace-b2b.md) já traz os épicos (onboarding, pagamento e repasse, fiscal brasileiro, RFP, demandas, E2E), cada feature com critério observável pronta para virar `/factory <pedido>`.
+**O próximo pedido:** o marketplace B2B da FIND sobre Mercur. O [PRD padrão](docs/specs/prd-marketplace-b2b.md) já traz os épicos (onboarding, pagamento e repasse, fiscal brasileiro, RFP, demandas, E2E). Cada feature tem critério observável e pode entrar como `/factory <pedido>`.
 
 ---
 
@@ -117,7 +120,7 @@ cd Find-Factory
 ```bash
 python3 -m unittest discover -s tests
 ```
-Esperado: `OK` ao final. Na [run 48669502159](https://github.com/juliopessan/Find-Factory/actions/runs/48669502159) essa suíte rodou 278 testes e passou. O job `product-tests` da mesma run não passou. Se a suíte local falhar, **pare aqui**: as travas dependem dela.
+Esperado: `OK` ao final. Na [run 48676313754](https://github.com/juliopessan/Find-Factory/actions/runs/48676313754), `factory-tests` rodou 288 testes e passou. Na mesma run, `product-tests` executou pedidos, mapa e tela. Se a suíte local falhar, **pare aqui**: as travas dependem dela.
 
 ### 3. Tokens do GitHub e do Azure DevOps (cada dev, na própria máquina)
 
@@ -219,7 +222,7 @@ Cole o conteúdo de [`docs/pedido-joana.md`](docs/pedido-joana.md) (ou use `/fac
 9. **Release** — depois que você mescla o PR no GitHub, o orquestrador registra. Sem nova pergunta.
 10. **Relatório** em `factory/reports/FF-001.md`, com contexto, critérios, donos, evidência, gates e o próximo passo.
 
-O merge do PR no GitHub é **seu**. Quem abre a tela é o job `product-tests`, com Playwright 1.65.2. A [run 48669529687](https://github.com/juliopessan/Find-Factory/actions/runs/48669529687), no merge do PR 43, falhou porque o 1.55.0 não instala o Chromium no ubuntu 26.04. Essa prova só existe quando o job fica verde.
+O merge do PR no GitHub é **seu**. Quem abre a tela é o job `product-tests`, com Playwright 1.65.2. Na [run 48676313754](https://github.com/juliopessan/Find-Factory/actions/runs/48676313754) esse job passou, inclusive `test_filtro_na_tela`.
 
 ### 8. Ajustes opcionais de segurança
 
@@ -280,7 +283,7 @@ Três workflows em `.github/workflows/` — nenhum deles mescla, aprova ou tira 
 .claude/hooks/       bash_guard (+ strict_allowlist.json, modo estrito dos subagentes) · scope_guard · prompt_guard · session_start · dispatch_log
 .claude/commands/    /factory · /factory-wave · /factory-status
 .github/workflows/   ci · post-merge · openwiki-update
-factory/             factory.py (CLI), mcp_server.py (MCP), openwiki_driver.py (OpenWiki headless), ci_identify.py e ci_lint_workflows.py (CI), config.json, wt.sh
+factory/             factory.py (CLI), branch_wall.py (parede da main), mcp_server.py (MCP), openwiki_driver.py (OpenWiki headless), ci_identify.py e ci_lint_workflows.py (CI), config.json, wt.sh
 docs/specs/          factory-spec · harness-playbook · openwiki-integration · ci-cd · agent-report.schema.json
                      strict-allowlist · ocr-delegate · review-rules.json · licoes-endurecimento-guard · patches/ (alterações protegidas, aplicadas por humano)
 tools/               review_rules.py (regras de revisão por caminho)
@@ -288,7 +291,9 @@ tools/               review_rules.py (regras de revisão por caminho)
 src/ · tests/        produto de exemplo (pedidos-demo). feature-map.json e o que o CI executa no produto; factory-map.json e o ciclo do open ao done no CLI
 ```
 
-## Limites, ditos com franqueza
+## Onde a aceleração para
+
+A esteira é rápida no que o CI executa. O que está abaixo continua de fora, dito aqui para a prova não parecer maior do que é.
 
 - Os hooks são **defesa em profundidade**, não uma sandbox: código arbitrário via interpretador (`python3 -c`) segue possível na sessão principal. A proteção de branch do GitHub é a garantia final.
 - O modo estrito dos subagentes (lista fechada de opções por comando, sintaxe de shell negada fora de aspas) já fechou 6 rodadas de contornos, mas **não há prova de completude**: o histórico e as [lições](docs/specs/licoes-endurecimento-guard.md) estão registrados.
